@@ -441,6 +441,16 @@ them as noted.
     button gives any staff member one-tap access to it. That was already possible
     by typing the address; the button just makes it obvious.
 
+- **Staff PIN print + reset (2026-12-19)** — the PIN screen (`pin-reveal.tsx`)
+  has **Print sign-in slip**: name, role, shop, staff ID, PIN, in a pop-up built
+  from text nodes (never HTML strings) and closed on `afterprint`, because
+  Safari's `print()` doesn't block. **Reset PIN** (decided over "view PIN": PINs
+  stay unreadable so till records stay trustworthy) is on the owner's staff list
+  and on a new counter **Staff** page (`/counter/staff`, `manage_staff`): list,
+  add staff below your rank, reset PINs below your rank. Role edits and
+  permissions stay owner-only. `StaffDialog` moved to `components/staff/staff-dialog.tsx`.
+  - Not click-tested: no browser that session. Printing needs pop-ups allowed.
+
 ### Remaining
 
 #### Module 0 — Scaffolding & foundation

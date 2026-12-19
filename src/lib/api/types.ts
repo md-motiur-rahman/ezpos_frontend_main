@@ -95,7 +95,7 @@ export interface Staff {
 }
 
 export interface StaffCreated extends Staff {
-  pin: string // returned exactly once, at creation
+  pin: string // returned once: at creation, or when the PIN is reset
 }
 
 export interface EffectivePermissions {

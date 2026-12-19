@@ -5,8 +5,13 @@ import type { EffectivePermissions, PermissionAuditEntry, Staff, StaffCreated } 
 /** Readable by anyone in the shop, so the counter passes its staff token. */
 export const listStaff = (shopId: string, token?: string) => api<Staff[]>(`/api/shops/${shopId}/staff`, { token })
 
-export const createStaff = (shopId: string, input: { fullName: string; role: StaffRole }) =>
-  api<StaffCreated>(`/api/shops/${shopId}/staff`, { method: "POST", body: input })
+// The counter passes a manager's staff token; the dashboard passes none (owner).
+export const createStaff = (shopId: string, input: { fullName: string; role: StaffRole }, token?: string) =>
+  api<StaffCreated>(`/api/shops/${shopId}/staff`, { method: "POST", body: input, token })
+
+/** A new PIN, shown once; the old one stops working and their sessions end. */
+export const resetStaffPin = (shopId: string, staffId: string, token?: string) =>
+  api<StaffCreated>(`/api/shops/${shopId}/staff/${staffId}/reset-pin`, { method: "POST", token })
 
 export const updateStaff = (
   shopId: string,

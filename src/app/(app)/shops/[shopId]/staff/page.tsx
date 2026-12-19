@@ -1,106 +1,32 @@
 "use client"
 
-import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { KeyRound, Pencil, Plus, UserMinus } from "lucide-react"
+import { KeyRound, Pencil, Plus, RotateCcw, UserMinus } from "lucide-react"
 import { useParams } from "next/navigation"
 import { useState } from "react"
-import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
-import { z } from "zod"
 
-import { ConfirmDialog, EmptyState, ErrorState, LoadingRows, PageHeader, SelectField, Spinner } from "@/components/common"
-import { FormError, FormRow } from "@/components/forms"
+import { ConfirmDialog, EmptyState, ErrorState, LoadingRows, PageHeader } from "@/components/common"
 import { PermissionsSheet } from "@/components/staff/permissions-sheet"
 import { PinReveal } from "@/components/staff/pin-reveal"
+import { StaffDialog, type StaffValues } from "@/components/staff/staff-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getShop } from "@/lib/api/endpoints/shops"
-import { createStaff, deactivateStaff, getPermissionAuditLog, listStaff, updateStaff } from "@/lib/api/endpoints/staff"
-import { friendlyError } from "@/lib/api/errors"
+import {
+  createStaff,
+  deactivateStaff,
+  getPermissionAuditLog,
+  listStaff,
+  resetStaffPin,
+  updateStaff,
+} from "@/lib/api/endpoints/staff"
 import type { Staff, StaffCreated } from "@/lib/api/types"
-import { PERMISSION_LABELS, ROLE_LABELS, STAFF_ROLES, type StaffRole } from "@/lib/constants"
+import { PERMISSION_LABELS, ROLE_LABELS } from "@/lib/constants"
 import { formatDateTime } from "@/lib/format"
 import { buildPatch } from "@/lib/forms"
 import { qk } from "@/lib/query-keys"
-
-const staffSchema = z.object({
-  fullName: z.string().trim().min(1, "Enter their name"),
-  role: z.enum(STAFF_ROLES as [StaffRole, ...StaffRole[]], { message: "Choose a role" }),
-})
-type StaffValues = z.infer<typeof staffSchema>
-
-const ROLE_OPTIONS = STAFF_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }))
-
-function StaffDialog({
-  open,
-  initial,
-  onClose,
-  onSubmit,
-}: {
-  open: boolean
-  initial: Staff | null
-  onClose: () => void
-  onSubmit: (values: StaffValues) => Promise<unknown>
-}) {
-  const [error, setError] = useState<string | null>(null)
-  const form = useForm<StaffValues>({
-    resolver: zodResolver(staffSchema),
-    values: { fullName: initial?.fullName ?? "", role: initial?.role ?? "server" },
-  })
-  const { errors, isSubmitting } = form.formState
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          setError(null)
-          onClose()
-        }
-      }}
-    >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{initial ? `Edit ${initial.fullName}` : "Add a staff member"}</DialogTitle>
-        </DialogHeader>
-        <form
-          noValidate
-          className="flex flex-col gap-5"
-          onSubmit={form.handleSubmit(async (values) => {
-            setError(null)
-            try {
-              await onSubmit(values)
-            } catch (err) {
-              setError(friendlyError(err, "billing"))
-            }
-          })}
-        >
-          <FormRow id="staff-name" label="Full name" error={errors.fullName}>
-            <Input id="staff-name" autoComplete="off" {...form.register("fullName")} />
-          </FormRow>
-          <FormRow id="staff-role" label="Role" error={errors.role}>
-            <Controller
-              control={form.control}
-              name="role"
-              render={({ field }) => (
-                <SelectField id="staff-role" value={field.value} onChange={field.onChange} options={ROLE_OPTIONS} />
-              )}
-            />
-          </FormRow>
-          <FormError message={error} />
-          <Button type="submit" size="lg" disabled={isSubmitting}>
-            {isSubmitting && <Spinner />}
-            {initial ? "Save" : "Add and show PIN"}
-          </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 function AuditLog({ shopId, staff }: { shopId: string; staff: Staff[] }) {
   const log = useQuery({ queryKey: qk.auditLog(shopId), queryFn: () => getPermissionAuditLog(shopId, 100) })
@@ -135,7 +61,8 @@ export default function StaffPage() {
   const staff = useQuery({ queryKey: qk.staff(shopId), queryFn: () => listStaff(shopId) })
 
   const [dialog, setDialog] = useState<{ open: boolean; editing: Staff | null }>({ open: false, editing: null })
-  const [revealed, setRevealed] = useState<StaffCreated | null>(null)
+  const [revealed, setRevealed] = useState<{ staff: StaffCreated; reset: boolean } | null>(null)
+  const [resetting, setResetting] = useState<Staff | null>(null)
   const [permissionsFor, setPermissionsFor] = useState<Staff | null>(null)
   const [deactivating, setDeactivating] = useState<Staff | null>(null)
 
@@ -193,6 +120,9 @@ export default function StaffPage() {
                     <Button variant="outline" onClick={() => setPermissionsFor(member)} aria-label={`Permissions for ${member.fullName}`}>
                       <KeyRound /> Permissions
                     </Button>
+                    <Button variant="ghost" size="icon" aria-label={`Reset PIN for ${member.fullName}`} onClick={() => setResetting(member)}>
+                      <RotateCcw />
+                    </Button>
                     <Button variant="ghost" size="icon" aria-label={`Edit ${member.fullName}`} onClick={() => setDialog({ open: true, editing: member })}>
                       <Pencil />
                     </Button>
@@ -224,14 +154,31 @@ export default function StaffPage() {
             }
           } else {
             const created = await createStaff(shopId, values)
-            setRevealed(created)
+            setRevealed({ staff: created, reset: false })
           }
           setDialog({ open: false, editing: null })
           await refresh()
         }}
       />
 
-      <PinReveal staff={revealed} onDone={() => setRevealed(null)} />
+      <PinReveal
+        staff={revealed?.staff ?? null}
+        reset={revealed?.reset}
+        shopName={shop.data?.name}
+        onDone={() => setRevealed(null)}
+      />
+      <ConfirmDialog
+        open={resetting !== null}
+        onOpenChange={(open) => !open && setResetting(null)}
+        title={`Reset ${resetting?.fullName}'s PIN?`}
+        description="They get a new PIN, shown once so you can print it. Their old PIN stops working and they're signed out of the till."
+        confirmLabel="Reset PIN"
+        onConfirm={async () => {
+          if (!resetting) return
+          const updated = await resetStaffPin(shopId, resetting.id)
+          setRevealed({ staff: updated, reset: true })
+        }}
+      />
       <PermissionsSheet staff={permissionsFor} shopId={shopId} onClose={() => setPermissionsFor(null)} />
       <ConfirmDialog
         open={deactivating !== null}

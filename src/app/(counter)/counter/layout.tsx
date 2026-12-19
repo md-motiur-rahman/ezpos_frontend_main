@@ -13,6 +13,7 @@ import {
   Package,
   ShieldCheck,
   ShoppingBasket,
+  Users,
 } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -68,6 +69,7 @@ const MORE: NavItem[] = [
   { href: "/counter/stock", label: "Stock", icon: Package, needs: "view_inventory" },
   { href: "/counter/safety", label: "Food safety", icon: ShieldCheck, needs: "perform_health_safety" },
   { href: "/counter/rota", label: "Rota", icon: CalendarDays, needs: null },
+  { href: "/counter/staff", label: "Staff", icon: Users, needs: "manage_staff" },
   { href: "/counter/kitchen-log", label: "Kitchen log", icon: History, needs: "view_kds" },
   { href: "/counter/pin", label: "Change my PIN", icon: KeyRound, needs: null },
 ]
