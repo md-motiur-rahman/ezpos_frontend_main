@@ -1,0 +1,798 @@
+<title>Till &amp; Kitchen Demo</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --paper:#F5F6F3; --card:#FFFFFF; --ink:#16231F; --muted:#5C6B64;
+    --teal:#1F5F52; --teal-strong:#123C34; --teal-soft:#E4EEEB;
+    --citrus:#C96A2A; --citrus-soft:#F5E6D6;
+    --line:#DBDED7; --shadow:rgba(20,30,25,.1);
+    --bezel:#181F1C; --screen:#F3F4F1;
+    --ok-bg:#E4F2EA; --ok-ink:#1E6B45; --ok-line:#BCE0CC;
+    --err-bg:#FBEAEA; --err-ink:#9A3030; --err-line:#F0C3C3;
+    --amber-bg:#FBF1DD; --amber-ink:#8A5A12; --amber-line:#ECD09E;
+
+    /* Device-screen tokens — deliberately fixed, not theme-dependent.
+       A real POS tablet's screen doesn't switch to dark mode when the
+       host webpage does, so every colour *inside* the till/KDS mockups
+       below is drawn from this fixed set, never from the page's own
+       (theme-dependent) tokens above. */
+    --dv-card:#FFFFFF; --dv-ink:#14231F; --dv-muted:#5C6B64; --dv-faint:#6B756E;
+    --dv-line:#D9DCD5; --dv-hairline:#ECEEEA; --dv-teal:#123C34; --dv-teal-soft:#E4EEEB;
+    --dv-ok-bg:#E4F2EA; --dv-ok-ink:#1E6B45; --dv-err-bg:#FBEAEA; --dv-err-ink:#9A3030;
+    --dv-warn-bg:#FBF1DD; --dv-warn-ink:#8A5A12; --dv-warn-line:#E9C48C;
+    --dv-focus:#1F5F52; --dv-screen:#F3F4F1;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme: dark;
+      --paper:#0E1512; --card:#131B17; --ink:#E8ECE9; --muted:#93A099;
+      --teal:#5FB7A3; --teal-strong:#8AD1C0; --teal-soft:#152621;
+      --citrus:#E8A268; --citrus-soft:#2A1F14;
+      --line:#243029; --shadow:rgba(0,0,0,.45);
+      --bezel:#050805; --screen:#EDEEEA;
+      --ok-bg:#12261B; --ok-ink:#7FD9A8; --ok-line:#1F4230;
+      --err-bg:#2B1414; --err-ink:#F0A5A5; --err-line:#4A1F1F;
+      --amber-bg:#2A2110; --amber-ink:#F0C27E; --amber-line:#4A3A18;
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --paper:#0E1512; --card:#131B17; --ink:#E8ECE9; --muted:#93A099;
+    --teal:#5FB7A3; --teal-strong:#8AD1C0; --teal-soft:#152621;
+    --citrus:#E8A268; --citrus-soft:#2A1F14;
+    --line:#243029; --shadow:rgba(0,0,0,.45);
+    --bezel:#050805; --screen:#EDEEEA;
+    --ok-bg:#12261B; --ok-ink:#7FD9A8; --ok-line:#1F4230;
+    --err-bg:#2B1414; --err-ink:#F0A5A5; --err-line:#4A1F1F;
+    --amber-bg:#2A2110; --amber-ink:#F0C27E; --amber-line:#4A3A18;
+  }
+
+  *{box-sizing:border-box;}
+  html, body{overflow-x:clip;}
+  body{background:var(--paper); color:var(--ink); font-family:'Work Sans',system-ui,sans-serif; line-height:1.5; padding-inline:16px;}
+  .wrap{max-width:1320px; margin:0 auto; padding-block:30px 60px;}
+  h1,h2,h3{font-family:'Fraunces',Georgia,serif; font-weight:500; text-wrap:balance; margin:0;}
+  code,.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;}
+  button{font-family:inherit; cursor:pointer;}
+
+  /* every interactive control in the demo gets an instant, visible focus
+     ring (no transition — keyboard users need it immediately) and a
+     pressed state, on top of whatever :disabled styling it declares. */
+  button:focus-visible, input:focus-visible, select:focus-visible{
+    outline:2px solid var(--dv-focus); outline-offset:2px;
+  }
+  button:not(:disabled):active{ transform:translateY(1px); }
+  input:focus, select:focus{ border-color:var(--dv-focus); }
+
+  .kicker{font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--teal);}
+  header.top{margin-bottom:22px; max-width:78ch;}
+  header.top h1{font-size:clamp(24px,3.4vw,34px); color:var(--teal-strong); margin:8px 0 10px;}
+  header.top p{color:var(--muted); font-size:14.5px; margin:0;}
+  header.top p b{color:var(--ink); font-weight:600;}
+
+  .stage{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:26px; align-items:start;}
+  @media (max-width:980px){ .stage{grid-template-columns:minmax(0,1fr);} }
+
+  /* ---- device bezel ----
+     min-width:0 on every grid/flex item below is load-bearing: without it,
+     a track's content sets its minimum size, so one long line of text (a
+     cart line, a money total) can force the whole grid wider than the
+     viewport instead of wrapping — the exact bug that clipped totals. */
+  .device-wrap{min-width:0; color-scheme:light;}
+  .device{background:var(--bezel); border-radius:26px; padding:14px; box-shadow:0 10px 30px var(--shadow); min-width:0;}
+  .device .cam{width:6px; height:6px; border-radius:50%; background:#444; margin:0 auto 10px;}
+  .screen{background:var(--screen); border-radius:14px; padding:16px; color:var(--dv-ink); min-height:560px; display:flex; flex-direction:column; gap:12px; min-width:0; overflow:hidden;}
+  .screen-bar{display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--dv-muted); gap:8px;}
+  .screen-bar .badge{flex-shrink:0;}
+  .badge{display:inline-flex; align-items:center; gap:6px; background:var(--dv-card); border:1px solid var(--dv-line); border-radius:999px; padding:4px 10px; font-size:12px;}
+  .dot{width:7px; height:7px; border-radius:50%; background:#2A9D6F;}
+
+  /* till header row */
+  .till-head{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;}
+  .seg{display:flex; background:#E7E9E4; border-radius:8px; padding:3px; gap:2px;}
+  .seg button{border:0; background:transparent; padding:6px 12px; border-radius:6px; font-size:12.5px; font-weight:600; color:var(--dv-muted);}
+  .seg button.active{background:var(--dv-card); color:var(--dv-teal); box-shadow:0 1px 2px rgba(0,0,0,.08);}
+  .field-row{display:flex; gap:8px; flex-wrap:wrap;}
+  .field-row input{border:1px solid var(--dv-line); border-radius:8px; padding:6px 10px; font-size:13px; background:var(--dv-card); color:var(--dv-ink); width:120px; min-width:0; flex:1 1 100px;}
+  .status-pill{font-size:11.5px; font-weight:600; padding:4px 10px; border-radius:999px; text-transform:uppercase; letter-spacing:.04em;}
+  .status-open{background:var(--dv-teal-soft); color:var(--dv-teal);}
+  .status-partially_paid{background:var(--dv-warn-bg); color:var(--dv-warn-ink);}
+  .status-paid{background:var(--dv-ok-bg); color:var(--dv-ok-ink);}
+  .status-cancelled{background:var(--dv-err-bg); color:var(--dv-err-ink);}
+
+  /* category tabs */
+  .cats{display:flex; gap:6px; overflow-x:auto; padding-bottom:2px;}
+  .cats button{flex:0 0 auto; border:1px solid var(--dv-line); background:var(--dv-card); color:#3A443F; padding:7px 13px; border-radius:999px; font-size:12.5px; font-weight:600;}
+  .cats button.active{background:var(--dv-teal); border-color:var(--dv-teal); color:var(--dv-card);}
+
+  .grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+  .item-btn{border:1px solid var(--dv-line); background:var(--dv-card); border-radius:10px; padding:10px; text-align:left; display:flex; flex-direction:column; gap:3px;}
+  .item-btn:hover{border-color:var(--dv-teal);}
+  .item-btn .nm{font-size:13.5px; font-weight:600; color:var(--dv-ink);}
+  .item-btn .pr{font-size:12px; color:var(--dv-muted); font-family:'IBM Plex Mono',monospace;}
+
+  /* cart */
+  .cart{border-top:1px dashed var(--dv-line); padding-top:10px; margin-top:auto; font-size:13px;}
+  .cart-line{display:flex; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid var(--dv-hairline);}
+  .cart-line.void, .cart-line.void .mods{color:var(--dv-muted); text-decoration:line-through;}
+  .cl-left{display:flex; flex-direction:column; min-width:0;}
+  .cl-left span{overflow-wrap:anywhere;}
+  .cl-left .mods{font-size:11px; color:var(--dv-muted);}
+  .cl-right{display:flex; align-items:center; gap:8px; font-family:'IBM Plex Mono',monospace; flex-shrink:0; white-space:nowrap;}
+  .icon-btn{border:0; background:none; color:var(--dv-err-ink); font-size:13px; padding:2px 4px; border-radius:4px;}
+  .icon-btn:disabled{opacity:.25; cursor:not-allowed;}
+  .totals{font-size:13px; display:flex; flex-direction:column; gap:4px; padding-top:8px;}
+  .totals .row{display:flex; justify-content:space-between; gap:8px;}
+  .totals .row span:first-child{min-width:0; overflow-wrap:anywhere;}
+  .totals .row b{flex-shrink:0; white-space:nowrap;}
+  .totals .row.total{font-weight:700; font-size:15.5px; border-top:1px solid var(--dv-line); padding-top:6px; margin-top:2px;}
+  .totals .row b{font-family:'IBM Plex Mono',monospace; font-weight:600;}
+
+  .discount-row{display:flex; gap:6px; align-items:center;}
+  .discount-row select, .discount-row input{border:1px solid var(--dv-line); border-radius:7px; padding:5px 8px; font-size:12.5px; background:var(--dv-card); color:var(--dv-ink);}
+  .discount-row input{width:70px;}
+  .mini-btn{border:1px solid var(--dv-line); background:var(--dv-card); border-radius:7px; padding:5px 10px; font-size:12px; font-weight:600; color:var(--dv-teal);}
+  .mini-btn.primary{background:var(--dv-teal); border-color:var(--dv-teal); color:var(--dv-card);}
+  .mini-btn.warn{border-color:var(--dv-warn-line); color:var(--dv-warn-ink); background:var(--dv-warn-bg);}
+  .mini-btn:disabled{opacity:.4; cursor:not-allowed;}
+  .err-msg{color:var(--dv-err-ink); font-size:11.5px; min-height:1.4em;}
+
+  .action-row{display:flex; gap:8px; margin-top:4px;}
+  .action-row .mini-btn{flex:1; padding:9px; font-size:13px;}
+
+  .pay-panel{border-top:1px dashed var(--dv-line); padding-top:10px; display:flex; flex-direction:column; gap:8px;}
+  .tabs2{display:flex; gap:6px;}
+  .tabs2 button{flex:1; border:1px solid var(--dv-line); background:var(--dv-card); border-radius:8px; padding:6px; font-size:12.5px; font-weight:600;}
+  .tabs2 button.active{background:var(--dv-teal); color:var(--dv-card); border-color:var(--dv-teal);}
+  .quick-amts{display:flex; gap:6px; flex-wrap:wrap;}
+  .quick-amts button{border:1px solid var(--dv-line); background:var(--dv-card); border-radius:7px; padding:5px 9px; font-size:12px;}
+  .check{display:flex; gap:6px; align-items:center; font-size:12px; color:var(--dv-muted);}
+
+  .payments-list{display:flex; flex-direction:column; gap:6px; font-size:12px;}
+  .pay-row{display:flex; justify-content:space-between; align-items:center; background:var(--screen); border:1px solid #E4E6E1; border-radius:8px; padding:6px 9px; gap:8px;}
+  .pay-row > span:first-child{min-width:0; overflow-wrap:anywhere;}
+  .pay-row .refund{flex-shrink:0;}
+  .pay-row .refund{display:flex; gap:5px; align-items:center;}
+  .pay-row .refund input{width:60px; border:1px solid var(--dv-line); border-radius:6px; padding:3px 6px; font-size:11.5px; background:var(--dv-card); color:var(--dv-ink);}
+
+  /* modifier overlay */
+  .overlay{position:absolute; inset:14px; background:rgba(20,30,25,.55); border-radius:14px; display:flex; align-items:flex-end; z-index:5;}
+  .overlay[hidden]{display:none;}
+  .sheet{background:var(--dv-card); color:var(--dv-ink); width:100%; border-radius:14px 14px 10px 10px; padding:16px; max-height:80%; overflow:auto; display:flex; flex-direction:column; gap:12px;}
+  .sheet h3{font-size:15px; color:var(--dv-ink);}
+  .grp-label{font-size:12px; font-weight:600; color:var(--dv-teal); display:flex; justify-content:space-between;}
+  .opt-row{display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--dv-hairline); font-size:13px;}
+  .opt-row label{display:flex; gap:8px; align-items:center;}
+
+  .device-wrap{position:relative;}
+
+  /* KDS */
+  .kds-board{display:flex; flex-direction:column; gap:10px; overflow:auto;}
+  .ticket{border:1px solid var(--dv-line); border-radius:10px; padding:10px 12px; background:var(--dv-card);}
+  .ticket.cancelled{background:var(--dv-hairline);}
+  .ticket .t-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;}
+  .ticket .t-top .num{font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:14px; min-width:0; overflow-wrap:anywhere;}
+  .kstat{font-size:10.5px; font-weight:700; text-transform:uppercase; padding:2px 7px; border-radius:999px;}
+  .kstat-pending{background:#F1F0EC; color:#6B7570;}
+  .kstat-in_progress{background:var(--dv-warn-bg); color:var(--dv-warn-ink);}
+  .kstat-ready{background:var(--dv-ok-bg); color:var(--dv-ok-ink);}
+  .kstat-served{background:var(--dv-teal-soft); color:var(--dv-teal);}
+  .titem{display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-top:1px dashed var(--dv-hairline); font-size:12.5px; gap:8px;}
+  .titem > span:first-child{min-width:0; overflow-wrap:anywhere;}
+  .titem .steps{flex-shrink:0;}
+  .titem.void{color:var(--dv-muted); text-decoration:line-through;}
+  .titem .steps{display:flex; gap:3px;}
+  .titem .steps button{border:1px solid var(--dv-line); background:var(--dv-card); border-radius:5px; font-size:9.5px; padding:3px 6px; color:#3A443F;}
+  .titem .steps button.on{background:var(--dv-teal); border-color:var(--dv-teal); color:var(--dv-card);}
+  .empty-kds{color:var(--dv-faint); font-size:13px; text-align:center; padding:30px 10px;}
+
+  /* inventory strip */
+  .inv-strip{display:flex; gap:8px; flex-wrap:wrap;}
+  .inv-chip{flex:1 1 140px; border:1px solid var(--dv-line); border-radius:9px; padding:8px 10px; background:var(--dv-card);}
+  .inv-chip .nm{font-size:11.5px; color:var(--dv-muted);}
+  .inv-chip .qty{font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:15px; transition:color .2s;}
+  .inv-chip.flash .qty{color:var(--dv-err-ink);}
+
+  /* API log */
+  .log-wrap{margin-top:24px; border:1px solid var(--line); border-radius:14px; background:var(--card); overflow:hidden;}
+  .log-head{display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--line);}
+  .log-head h2{font-size:15px;}
+  .log-head p{margin:2px 0 0; font-size:12px; color:var(--muted);}
+  .log-body{max-height:260px; overflow:auto; padding:6px 0; font-family:'IBM Plex Mono',monospace; font-size:12px;}
+  .log-row{display:grid; grid-template-columns:70px 54px 1fr auto; gap:10px; padding:6px 16px; align-items:start; border-bottom:1px solid var(--line);}
+  .log-row:last-child{border-bottom:none;}
+  .log-time{color:var(--muted);}
+  .m{font-weight:700; padding:1px 6px; border-radius:4px; font-size:11px; width:fit-content;}
+  .m-GET{background:var(--teal-soft); color:var(--teal-strong);}
+  .m-POST{background:var(--ok-bg); color:var(--ok-ink);}
+  .m-PATCH{background:var(--citrus-soft); color:var(--citrus);}
+  .log-path{color:var(--ink);}
+  .log-note{grid-column:1 / -1; color:var(--muted); font-family:'Work Sans',sans-serif; font-size:12.5px; padding-left:2px;}
+  .code-tag{font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:4px; align-self:start;}
+  .code-2{background:var(--ok-bg); color:var(--ok-ink);}
+  .code-4{background:var(--err-bg); color:var(--err-ink);}
+
+  footer{margin-top:26px; color:var(--muted); font-size:12px; text-align:center;}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="kicker">EzPOS &middot; interactive walkthrough</div>
+    <h1>A dummy till, wired to a dummy kitchen screen</h1>
+    <p>Click around the till on the left like a cashier would. Every action logs the <b>real request it would send</b> to the actual EzPOS API below &mdash; method, path, and the rule it demonstrates. Nothing here touches a network: nothing on this page is a real order. Logged in as <b>Priya &middot; Server &middot; Camden branch</b> (has <code>access_till</code> and a one-off <code>apply_discount</code> grant).</p>
+  </header>
+
+  <div class="stage">
+
+    <div class="device-wrap">
+      <div class="device">
+        <div class="cam"></div>
+        <div class="screen" id="tillScreen">
+          <div class="screen-bar">
+            <span>07:24 &middot; Camden</span>
+            <span class="badge"><span class="dot"></span>Till</span>
+          </div>
+
+          <div class="till-head">
+            <div class="seg" id="typeSeg">
+              <button data-type="dine_in" class="active">Dine-in</button>
+              <button data-type="takeaway">Takeaway</button>
+            </div>
+            <span class="status-pill status-open" id="statusPill">Open</span>
+          </div>
+          <div class="field-row">
+            <input id="tableInput" placeholder="Table #" value="12">
+            <input id="custInput" placeholder="Customer name (optional)">
+          </div>
+
+          <div class="cats" id="cats"></div>
+          <div class="grid" id="itemGrid"></div>
+
+          <div class="cart" id="cartBox"></div>
+
+          <div class="pay-panel" id="payPanel" hidden></div>
+
+          <div class="action-row" id="actionRow"></div>
+        </div>
+      </div>
+      <div class="overlay" id="modOverlay" hidden>
+        <div class="sheet" id="modSheet"></div>
+      </div>
+    </div>
+
+    <div class="device">
+      <div class="cam"></div>
+      <div class="screen" id="kdsScreen">
+        <div class="screen-bar">
+          <span>Kitchen display</span>
+          <span class="badge"><span class="dot"></span>Live socket</span>
+        </div>
+        <div class="inv-strip" id="invStrip"></div>
+        <div class="kds-board" id="kdsBoard"><div class="empty-kds">No tickets yet &mdash; send an order from the till.</div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="log-wrap">
+    <div class="log-head">
+      <div><h2>API activity</h2><p>The exact calls the real dashboard/till would make, in order.</p></div>
+      <span class="mono" style="font-size:12px; color:var(--muted);" id="logCount">0 calls</span>
+    </div>
+    <div class="log-body" id="logBody"></div>
+  </div>
+
+  <footer>Simulated client-side only &middot; mirrors documented behaviour from <code>docs/API_REFERENCE.md</code> &middot; no data leaves this page.</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- fake menu ----------
+  var CATS = ["Juices","Smoothies","Sandwiches","Coffees","Shots"];
+  var MENU = [
+    {id:"juice-mango", cat:"Juices", name:"Mango Juice", variants:[{id:"reg",name:"Regular",price:4.50},{id:"lg",name:"Large",price:5.50}]},
+    {id:"juice-green", cat:"Juices", name:"Green Apple Juice", variants:[{id:"reg",name:"Regular",price:4.20},{id:"lg",name:"Large",price:5.20}]},
+    {id:"smoothie-green", cat:"Smoothies", name:"Green Smoothie", price:5.90,
+      mods:[
+        {id:"milk", name:"Choose your milk", min:1, max:1, opts:[{id:"oat",name:"Oat milk",delta:0},{id:"almond",name:"Almond milk",delta:0.3},{id:"coconut",name:"Coconut milk",delta:0.3}]},
+        {id:"extra", name:"Extras", min:0, max:2, opts:[{id:"protein",name:"Protein shot",delta:1.0},{id:"chia",name:"Chia seeds",delta:0.5}]}
+      ], ded:[{key:"mango",amt:150},{key:"oat",amt:100}]},
+    {id:"smoothie-berry", cat:"Smoothies", name:"Berry Blast", price:5.90,
+      mods:[{id:"milk", name:"Choose your milk", min:1, max:1, opts:[{id:"oat",name:"Oat milk",delta:0},{id:"almond",name:"Almond milk",delta:0.3}]}],
+      ded:[{key:"oat",amt:100}]},
+    {id:"sandwich-chicken", cat:"Sandwiches", name:"Chicken Avocado", price:6.50, ded:[{key:"bread",amt:2}]},
+    {id:"sandwich-halloumi", cat:"Sandwiches", name:"Halloumi &amp; Pesto", price:6.20, ded:[{key:"bread",amt:2}]},
+    {id:"coffee-flat", cat:"Coffees", name:"Flat White", variants:[{id:"reg",name:"Regular",price:3.20},{id:"lg",name:"Large",price:3.80}]},
+    {id:"coffee-latte", cat:"Coffees", name:"Latte", variants:[{id:"reg",name:"Regular",price:3.10},{id:"lg",name:"Large",price:3.70}]},
+    {id:"shot-immunity", cat:"Shots", name:"Immunity Shot", price:3.50} // deliberately no ded[] - demonstrates the "unlinked ingredient" trap
+  ];
+
+  var INVENTORY = {
+    mango:{name:"Mango puree", qty:4200, unit:"g"},
+    oat:{name:"Oat milk", qty:8000, unit:"ml"},
+    bread:{name:"Sourdough bread", qty:40, unit:"slices"}
+  };
+
+  var STATUS_RANK = {pending:0, in_progress:1, ready:2, served:3};
+  var STATUS_LABEL = {pending:"Pending", in_progress:"In progress", ready:"Ready", served:"Served"};
+
+  // ---------- state ----------
+  var order = {
+    number: 42, type:"dine_in", table:"12", customer:"",
+    items: [], // {lineId,name,unitPrice,qty,modText,modDelta,void:null,status,deducted,dedRecipe}
+    sent:false, status:"open", discount:null,
+    payments:[] // {method, amount, tendered, change}
+  };
+  var activeCat = CATS[0];
+  var lineSeq = 1;
+
+  // ---------- helpers ----------
+  function money(n){ return "£" + (Math.round(n*100)/100).toFixed(2); }
+  function $(sel, root){ return (root||document).querySelector(sel); }
+  function $all(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); }
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+
+  function activeItems(){ return order.items.filter(function(i){ return !i.void; }); }
+  function subtotal(){ return activeItems().reduce(function(s,i){ return s + (i.unitPrice+i.modDelta)*i.qty; }, 0); }
+  function discountAmount(){
+    var sub = subtotal();
+    if(!order.discount) return 0;
+    if(order.discount.type === "percentage") return sub * (order.discount.value/100);
+    return Math.min(order.discount.value, sub);
+  }
+  function total(){ return Math.max(0, subtotal() - discountAmount()); }
+  function amountPaid(){ return order.payments.reduce(function(s,p){ return s + p.amount - (p.refunded||0); }, 0); }
+  function balanceDue(){ return Math.max(0, total() - amountPaid()); }
+  function orderLocked(){ return order.payments.length > 0 || order.status === "cancelled"; }
+
+  // ---------- API log ----------
+  var logEntries = [];
+  function nowStr(){
+    var d = new Date();
+    function p(n){ return String(n).padStart(2,"0"); }
+    return p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());
+  }
+  function log(method, path, code, note){
+    logEntries.unshift({t:nowStr(), method:method, path:path, code:code, note:note});
+    renderLog();
+  }
+  function renderLog(){
+    var body = $("#logBody");
+    $("#logCount").textContent = logEntries.length + " call" + (logEntries.length===1?"":"s");
+    if(!logEntries.length){ body.innerHTML = "<div class='log-row'><span class='log-note' style='grid-column:1/-1;'>Nothing sent yet &mdash; build an order on the till.</span></div>"; return; }
+    body.innerHTML = logEntries.map(function(e){
+      var codeClass = e.code < 400 ? "code-2" : "code-4";
+      return "<div class='log-row'>"+
+        "<span class='log-time'>"+e.t+"</span>"+
+        "<span class='m m-"+e.method+"'>"+e.method+"</span>"+
+        "<span class='log-path'>"+e.path+"</span>"+
+        "<span class='code-tag "+codeClass+"'>"+e.code+"</span>"+
+        "<span class='log-note'>"+e.note+"</span>"+
+      "</div>";
+    }).join("");
+  }
+
+  // ---------- rendering: menu ----------
+  function renderCats(){
+    $("#cats").innerHTML = CATS.map(function(c){
+      return "<button data-cat='"+c+"' class='"+(c===activeCat?"active":"")+"'>"+c+"</button>";
+    }).join("");
+  }
+  function renderGrid(){
+    var items = MENU.filter(function(m){ return m.cat === activeCat; });
+    $("#itemGrid").innerHTML = items.map(function(m){
+      var price = m.price !== undefined ? m.price : m.variants[0].price;
+      return "<button class='item-btn' data-item='"+m.id+"'><span class='nm'>"+m.name+"</span><span class='pr'>from "+money(price)+"</span></button>";
+    }).join("");
+  }
+
+  // ---------- modifier sheet ----------
+  var pendingItem = null, pendingChoice = null;
+  function openSheet(item){
+    pendingItem = item;
+    pendingChoice = {variant:null, modSel:{}};
+    if(item.mods) item.mods.forEach(function(g){ pendingChoice.modSel[g.id] = []; });
+
+    var html = "<h3>"+item.name+"</h3>";
+    if(item.variants){
+      html += "<div class='grp-label'><span>Size</span><span>choose 1</span></div>";
+      item.variants.forEach(function(v,idx){
+        html += "<div class='opt-row'><label><input type='radio' name='variant' value='"+v.id+"' "+(idx===0?"checked":"")+"> "+v.name+"</label><span class='mono'>"+money(v.price)+"</span></div>";
+      });
+      pendingChoice.variant = item.variants[0];
+    }
+    if(item.mods) item.mods.forEach(function(g){
+      html += "<div class='grp-label'><span>"+g.name+"</span><span>"+(g.min===g.max ? "choose "+g.min : "choose "+g.min+"–"+g.max)+"</span></div>";
+      g.opts.forEach(function(o){
+        var inputType = g.max===1 ? "radio" : "checkbox";
+        html += "<div class='opt-row'><label><input type='"+inputType+"' name='grp-"+g.id+"' value='"+o.id+"' data-grp='"+g.id+"'> "+o.name+"</label><span class='mono'>"+(o.delta?("+"+money(o.delta)):"—")+"</span></div>";
+      });
+    });
+    html += "<div style='display:flex; gap:8px; margin-top:4px;'>"+
+      "<button class='mini-btn' id='sheetCancel' style='flex:1;'>Cancel</button>"+
+      "<button class='mini-btn primary' id='sheetAdd' style='flex:2;'>Add to cart</button>"+
+    "</div><div class='err-msg' id='sheetErr'></div>";
+
+    $("#modSheet").innerHTML = html;
+    $("#modOverlay").hidden = false;
+
+    if(item.variants){
+      $all("input[name=variant]").forEach(function(r){
+        r.addEventListener("change", function(){
+          pendingChoice.variant = item.variants.filter(function(v){ return v.id===r.value; })[0];
+        });
+      });
+    }
+    if(item.mods) item.mods.forEach(function(g){
+      $all("input[data-grp='"+g.id+"']").forEach(function(inp){
+        inp.addEventListener("change", function(){
+          if(g.max===1){ pendingChoice.modSel[g.id] = inp.checked ? [inp.value] : []; }
+          else{
+            var cur = pendingChoice.modSel[g.id].slice();
+            if(inp.checked){
+              if(cur.length >= g.max){ inp.checked=false; $("#sheetErr").textContent = "Only "+g.max+" allowed in “"+g.name+"”."; return; }
+              cur.push(inp.value);
+            } else { cur = cur.filter(function(v){ return v!==inp.value; }); }
+            pendingChoice.modSel[g.id] = cur;
+            $("#sheetErr").textContent = "";
+          }
+        });
+      });
+    });
+    $("#sheetCancel").addEventListener("click", closeSheet);
+    $("#sheetAdd").addEventListener("click", confirmAdd);
+  }
+  function closeSheet(){ $("#modOverlay").hidden = true; pendingItem=null; }
+  function confirmAdd(){
+    var item = pendingItem, choice = pendingChoice;
+    if(item.mods){
+      for(var i=0;i<item.mods.length;i++){
+        var g = item.mods[i], sel = choice.modSel[g.id]||[];
+        if(sel.length < g.min){ $("#sheetErr").textContent = "“"+g.name+"” needs at least "+g.min+" selection(s) — the server enforces this even if you never touch the group."; return; }
+      }
+    }
+    var unitPrice = item.variants ? choice.variant.price : item.price;
+    var modDelta = 0, modNames = [];
+    if(item.mods) item.mods.forEach(function(g){
+      (choice.modSel[g.id]||[]).forEach(function(oid){
+        var o = g.opts.filter(function(x){ return x.id===oid; })[0];
+        modDelta += o.delta; modNames.push(o.name);
+      });
+    });
+    var name = item.name + (item.variants ? " ("+choice.variant.name+")" : "");
+    order.items.push({
+      lineId: "l"+(lineSeq++), itemId:item.id, name:name, unitPrice:unitPrice, qty:1,
+      modText: modNames.join(", "), modDelta:modDelta, void:null,
+      status:"pending", deducted:false, dedRecipe:item.ded||null
+    });
+    closeSheet();
+    renderAll();
+  }
+
+  // ---------- cart ----------
+  function renderCart(){
+    var box = $("#cartBox");
+    var lines = order.items;
+    var html = "";
+    if(!lines.length){
+      html = "<div style='color:var(--dv-faint); font-size:12.5px; text-align:center; padding:10px 0;'>Cart is empty — tap an item above.</div>";
+    } else {
+      lines.forEach(function(l){
+        var lineTotal = (l.unitPrice + l.modDelta) * l.qty;
+        var canVoid = !l.void && !orderLocked() && activeItems().length > 1;
+        html += "<div class='cart-line "+(l.void?"void":"")+"'>"+
+          "<div class='cl-left'><span>"+l.qty+"× "+l.name+"</span>"+(l.modText?("<span class='mods'>"+l.modText+"</span>"):"")+
+          (l.void ? "<span class='mods'>voided"+(l.void.wasPrepped?" · was prepped":"")+"</span>" : "")+
+          "</div>"+
+          "<div class='cl-right'>"+money(lineTotal)+
+          " <button class='icon-btn' data-void='"+l.lineId+"' "+(canVoid?"":"disabled")+" title='"+(canVoid?"Void line":(activeItems().length<=1?"Can't void the last item — cancel the order instead":"Order is locked"))+"'>✕</button>"+
+          "</div></div>";
+      });
+    }
+
+    var disc = order.discount;
+    html += "<div class='totals'>"+
+      "<div class='row'><span>Subtotal</span><b>"+money(subtotal())+"</b></div>"+
+      (disc ? "<div class='row'><span>Discount ("+(disc.type==='percentage'?disc.value+"%":money(disc.value))+")</span><b>-"+money(discountAmount())+"</b></div>" : "")+
+      "<div class='row total'><span>Total</span><b>"+money(total())+"</b></div>"+
+      (order.payments.length ? "<div class='row'><span>Paid</span><b>"+money(amountPaid())+"</b></div><div class='row'><span>Balance due</span><b>"+money(balanceDue())+"</b></div>" : "")+
+    "</div>";
+
+    if(!orderLocked()){
+      html += "<div class='discount-row'>"+
+        "<select id='discType'><option value='percentage'>%</option><option value='fixed'>£ fixed</option></select>"+
+        "<input id='discVal' type='number' min='0' placeholder='0'>"+
+        "<button class='mini-btn' id='discApply'>Apply</button>"+
+        (disc ? "<button class='mini-btn' id='discClear'>Clear</button>" : "")+
+      "</div><div class='err-msg' id='discErr'></div>";
+    }
+
+    if(order.payments.length){
+      html += "<div class='payments-list'>"+ order.payments.map(function(p,idx){
+        var net = p.amount - (p.refunded||0);
+        return "<div class='pay-row'><span>"+p.method+" · "+money(p.amount)+(p.change?(" · change "+money(p.change)):"")+(p.refunded?(" · refunded "+money(p.refunded)):"")+"</span>"+
+          (net>0 && order.status!=="cancelled" ? "<span class='refund'><input type='number' min='0' max='"+net.toFixed(2)+"' placeholder='amt' id='refundAmt"+idx+"'><button class='mini-btn' data-refund='"+idx+"'>Refund</button></span>" : "<span class='mono' style='color:var(--dv-faint);'>fully refunded</span>")+
+        "</div>";
+      }).join("") + "</div>";
+    }
+
+    box.innerHTML = html;
+
+    $all("[data-void]").forEach(function(b){ b.addEventListener("click", function(){ voidLine(b.getAttribute("data-void")); }); });
+    var da = $("#discApply"); if(da) da.addEventListener("click", applyDiscount);
+    var dc = $("#discClear"); if(dc) dc.addEventListener("click", clearDiscount);
+    $all("[data-refund]").forEach(function(b){ b.addEventListener("click", function(){ doRefund(parseInt(b.getAttribute("data-refund"),10)); }); });
+  }
+
+  function applyDiscount(){
+    var type = $("#discType").value, val = parseFloat($("#discVal").value);
+    if(!val || val<=0){ $("#discErr").textContent = "Enter a value first."; return; }
+    if(type==="percentage" && val>100){ $("#discErr").textContent = "Percentage can't exceed 100."; return; }
+    var sub = subtotal();
+    var amt = type==="percentage" ? sub*(val/100) : val;
+    if(type==="fixed" && val > sub){
+      log("PATCH", "/orders/:id/discount", 400, "rejected — fixed discount ("+money(val)+") exceeds the "+money(sub)+" it applies against. Nothing changed.");
+      $("#discErr").textContent = "400 — exceeds current subtotal.";
+      return;
+    }
+    order.discount = {type:type, value:val};
+    log("PATCH", "/orders/:id/discount", 200, "order-level discount set — applied to the subtotal after any per-line discounts.");
+    renderAll();
+  }
+  function clearDiscount(){
+    order.discount = null;
+    log("PATCH", "/orders/:id/discount", 200, "discountType & discountValue sent as null together — cleared.");
+    renderAll();
+  }
+
+  function voidLine(lineId){
+    var line = order.items.filter(function(l){ return l.lineId===lineId; })[0];
+    if(!line) return;
+    askYesNo("Was this item already prepped in the kitchen?", function(wasPrepped){
+      line.void = {wasPrepped: wasPrepped};
+      log("POST", "/orders/:id/items/:itemId/void", 200, "line excluded from every total, kept in the list for audit — wasPrepped="+wasPrepped+" declared explicitly, never defaulted.");
+      pushToKDS();
+      renderAll();
+    });
+  }
+
+  // custom confirm strip for wasPrepped / cancel — replaces a native confirm()
+  function askYesNo(question, onAnswer){
+    var wrap = document.createElement("div");
+    wrap.style.cssText = "position:absolute; inset:14px; background:rgba(20,30,25,.55); border-radius:14px; display:flex; align-items:center; justify-content:center; z-index:9;";
+    wrap.innerHTML = "<div style='background:var(--dv-card); border-radius:12px; padding:18px; max-width:88%; text-align:center;'>"+
+      "<p style='margin:0 0 14px; font-size:13.5px; color:var(--dv-ink);'>"+question+"</p>"+
+      "<div style='display:flex; gap:8px;'><button class='mini-btn' id='ynNo' style='flex:1;'>No</button><button class='mini-btn warn' id='ynYes' style='flex:1;'>Yes</button></div></div>";
+    $(".device-wrap").appendChild(wrap);
+    $("#ynNo", wrap).addEventListener("click", function(){ wrap.remove(); onAnswer(false); });
+    $("#ynYes", wrap).addEventListener("click", function(){ wrap.remove(); onAnswer(true); });
+  }
+
+  // ---------- actions ----------
+  function renderActions(){
+    var row = $("#actionRow");
+    if(order.status === "cancelled"){ row.innerHTML = "<div class='status-pill status-cancelled'>Order cancelled</div>"; return; }
+    var parts = [];
+    if(!order.sent){
+      parts.push("<button class='mini-btn primary' id='sendBtn' "+(activeItems().length?"":"disabled")+">Send to kitchen</button>");
+    } else {
+      if(!orderLocked()){
+        parts.push("<button class='mini-btn warn' id='cancelBtn'>Cancel order</button>");
+      }
+      if(balanceDue() > 0){
+        parts.push("<button class='mini-btn primary' id='chargeBtn'>Charge "+money(balanceDue())+"</button>");
+      } else {
+        parts.push("<div class='status-pill status-paid'>Paid in full</div>");
+      }
+    }
+    row.innerHTML = parts.join("");
+    var sb=$("#sendBtn"); if(sb) sb.addEventListener("click", sendToKitchen);
+    var cb=$("#cancelBtn"); if(cb) cb.addEventListener("click", cancelOrder);
+    var chb=$("#chargeBtn"); if(chb) chb.addEventListener("click", function(){ $("#payPanel").hidden=false; renderPayPanel(); });
+  }
+
+  function sendToKitchen(){
+    order.sent = true;
+    log("POST", "/api/shops/:shopId/orders", 201, "order #"+order.number+" created — "+order.type+(order.type==='dine_in'?", table "+order.table:"")+". unitPrice & every modifier priceDelta snapshotted right now; a later menu price change will never touch this order.");
+    pushToKDS();
+    renderAll();
+  }
+  function addMoreAfterSent(){
+    log("POST", "/api/shops/:shopId/orders/:orderId/items", 200, "item appended to the still-open order — this is a different endpoint from creation, only allowed while status is open.");
+  }
+
+  function cancelOrder(){
+    askYesNo("Was any of this food already prepped in the kitchen?", function(wasPrepped){
+      order.status = "cancelled";
+      log("POST", "/orders/:id/cancel", 200, "wasPrepped="+wasPrepped+" declared explicitly. Totals are NOT zeroed — status:'cancelled' is the authoritative signal. One-directional: no un-cancel exists.");
+      pushToKDS(true);
+      renderAll();
+    });
+  }
+
+  // ---------- payment ----------
+  var payMethod = "cash";
+  function renderPayPanel(){
+    var p = $("#payPanel");
+    if(p.hidden) return;
+    var due = balanceDue();
+    p.innerHTML =
+      "<div class='tabs2'><button data-pm='cash' class='"+(payMethod==='cash'?'active':'')+"'>Cash</button><button data-pm='card' class='"+(payMethod==='card'?'active':'')+"'>Card</button></div>"+
+      (payMethod==='cash' ?
+        ("<div class='field-row'><input id='tendered' type='number' placeholder='Amount tendered' value='"+due.toFixed(2)+"'></div>"+
+         "<div class='quick-amts'><button data-amt='"+due.toFixed(2)+"'>Exact</button><button data-amt='10'>£10</button><button data-amt='20'>£20</button><button data-amt='50'>£50</button></div>")
+        :
+        ("<div class='field-row'><input id='cardAmt' type='number' placeholder='Amount to charge' value='"+due.toFixed(2)+"'></div>"+
+         "<label class='check'><input type='checkbox' id='simDecline'> simulate a declined card</label>")
+      )+
+      "<div class='err-msg' id='payErr'></div>"+
+      "<div style='display:flex; gap:8px;'><button class='mini-btn' id='payCancel' style='flex:1;'>Back</button><button class='mini-btn primary' id='payConfirm' style='flex:2;'>Confirm payment</button></div>";
+
+    $all("[data-pm]").forEach(function(b){ b.addEventListener("click", function(){ payMethod=b.getAttribute("data-pm"); renderPayPanel(); }); });
+    $all("[data-amt]").forEach(function(b){ b.addEventListener("click", function(){ $("#tendered").value = b.getAttribute("data-amt"); }); });
+    $("#payCancel").addEventListener("click", function(){ $("#payPanel").hidden=true; renderActions(); });
+    $("#payConfirm").addEventListener("click", confirmPayment);
+  }
+  function confirmPayment(){
+    var due = balanceDue();
+    if(payMethod === "cash"){
+      var tendered = parseFloat($("#tendered").value)||0;
+      if(tendered<=0){ $("#payErr").textContent="Enter an amount."; return; }
+      var credited = Math.min(tendered, due);
+      var change = Math.max(0, tendered-due);
+      order.payments.push({method:"cash", amount:credited, tendered:tendered, change:change});
+      log("POST", "/orders/:id/payments", 201, "cash — tendered "+money(tendered)+", credited "+money(credited)+(change>0?(", change "+money(change)+" derived, never stored twice"):"")+".");
+    } else {
+      var amt = parseFloat($("#cardAmt").value)||0;
+      if(amt<=0){ $("#payErr").textContent="Enter an amount."; return; }
+      if(amt>due+0.001){ log("POST","/orders/:id/payments",400,"rejected — card amount exceeds balance due. There's nothing to give change from on card."); $("#payErr").textContent="400 — exceeds balance due."; return; }
+      if($("#simDecline").checked){
+        log("POST", "/orders/:id/payments", 402, "card declined by the processor — zero payment rows written, order left completely untouched. The cashier can retry or switch to cash.");
+        $("#payErr").textContent = "402 — card declined.";
+        return;
+      }
+      order.payments.push({method:"card", amount:amt, tendered:null, change:0});
+      log("POST", "/orders/:id/payments", 201, "card — charged "+money(amt)+", providerReference stored (stub processor — touches no real network).");
+    }
+    updateOrderStatus();
+    $("#payPanel").hidden = true;
+    renderAll();
+  }
+  function updateOrderStatus(){
+    if(order.status==="cancelled") return;
+    var due = balanceDue();
+    order.status = due<=0 ? "paid" : "partially_paid";
+  }
+  function doRefund(idx){
+    var p = order.payments[idx];
+    var input = $("#refundAmt"+idx);
+    var amt = parseFloat(input.value)||0;
+    var net = p.amount - (p.refunded||0);
+    if(amt<=0){ return; }
+    if(amt>net+0.001){ log("POST","/payments/:paymentId/refund",400,"rejected — exceeds this payment's remaining refundable balance of "+money(net)+"."); return; }
+    p.refunded = (p.refunded||0) + amt;
+    log("POST", "/orders/:id/payments/:paymentId/refund", 201, "refunded "+money(amt)+" against this specific payment — reopens the order's balance due.");
+    var totalRefunded = order.payments.reduce(function(s,pp){return s+(pp.refunded||0);},0);
+    var totalPaidGross = order.payments.reduce(function(s,pp){return s+pp.amount;},0);
+    order.status = totalRefunded >= totalPaidGross ? "refunded" : "partially_refunded";
+    renderAll();
+  }
+
+  // ---------- status pill ----------
+  function renderStatusPill(){
+    var el = $("#statusPill");
+    var label = {open:"Open", partially_paid:"Partially paid", paid:"Paid", cancelled:"Cancelled", partially_refunded:"Partially refunded", refunded:"Refunded"}[order.status] || order.status;
+    el.className = "status-pill status-"+order.status;
+    el.textContent = label;
+  }
+
+  // ---------- KDS ----------
+  function pushToKDS(){
+    renderKDS();
+  }
+  function kitchenStatusFor(){
+    var active = activeItems();
+    if(!active.length) return null;
+    var ranks = active.map(function(i){ return STATUS_RANK[i.status]; });
+    var min = Math.min.apply(null, ranks);
+    return Object.keys(STATUS_RANK).filter(function(k){ return STATUS_RANK[k]===min; })[0];
+  }
+  function renderKDS(){
+    var board = $("#kdsBoard");
+    if(!order.sent){ board.innerHTML = "<div class='empty-kds'>No tickets yet — send an order from the till.</div>"; return; }
+    var ks = kitchenStatusFor();
+    var html = "<div class='ticket "+(order.status==='cancelled'?'cancelled':'')+"'>"+
+      "<div class='t-top'><span class='num'>#"+order.number+" · "+(order.type==='dine_in'?('Table '+order.table):'Takeaway')+"</span>"+
+      (order.status==='cancelled' ? "<span class='kstat' style='background:var(--dv-err-bg);color:var(--dv-err-ink);'>Cancelled</span>" : (ks ? "<span class='kstat kstat-"+ks+"'>"+STATUS_LABEL[ks]+"</span>" : ""))+
+      "</div>";
+    order.items.forEach(function(l){
+      html += "<div class='titem "+(l.void?"void":"")+"'>"+
+        "<span>"+l.qty+"× "+l.name+(l.modText?(" — "+l.modText):"")+"</span>";
+      if(l.void || order.status==='cancelled'){
+        html += "<span class='mono' style='color:var(--dv-faint);'>—</span>";
+      } else {
+        html += "<span class='steps'>"+["pending","in_progress","ready","served"].map(function(s){
+          return "<button data-line='"+l.lineId+"' data-status='"+s+"' class='"+(l.status===s?'on':'')+"'>"+STATUS_LABEL[s].split(" ")[0]+"</button>";
+        }).join("")+"</span>";
+      }
+      html += "</div>";
+    });
+    html += "</div>";
+    board.innerHTML = html;
+    $all("[data-line]").forEach(function(b){
+      b.addEventListener("click", function(){ setItemStatus(b.getAttribute("data-line"), b.getAttribute("data-status")); });
+    });
+  }
+  function setItemStatus(lineId, status){
+    var line = order.items.filter(function(l){ return l.lineId===lineId; })[0];
+    if(!line || line.void) return;
+    line.status = status;
+    var moneyNote = "KDS response has every price field stripped — this route never returns money.";
+    log("PATCH", "/orders/:id/items/:itemId/status", 200, "→ "+status+". "+moneyNote);
+    if((status==="ready" || status==="served") && !line.deducted){
+      line.deducted = true;
+      if(line.dedRecipe){
+        var parts = line.dedRecipe.map(function(d){
+          var inv = INVENTORY[d.key];
+          inv.qty = Math.max(0, inv.qty - d.amt);
+          flashInv(d.key);
+          return "-"+d.amt+inv.unit+" "+inv.name;
+        });
+        log("PATCH", "/orders/:id/items/:itemId/status", 200, "inventory deducted, exactly once, irreversibly: "+parts.join(", ")+".");
+      } else {
+        log("PATCH", "/orders/:id/items/:itemId/status", 200, "⚠ no ingredient link configured for this item — deduction silently skipped. Real API behaviour: no error, stock just doesn't move.");
+      }
+    } else if((status==="ready"||status==="served") && line.deducted){
+      log("PATCH", "/orders/:id/items/:itemId/status", 200, "already deducted earlier — guarded by an atomic claim, no double deduction.");
+    }
+    renderAll();
+  }
+  function flashInv(key){
+    var el = document.getElementById("inv-"+key);
+    if(!el) return;
+    el.classList.add("flash");
+    setTimeout(function(){ el.classList.remove("flash"); }, 700);
+  }
+  function renderInv(){
+    $("#invStrip").innerHTML = Object.keys(INVENTORY).map(function(k){
+      var i = INVENTORY[k];
+      return "<div class='inv-chip' id='inv-"+k+"'><div class='nm'>"+i.name+"</div><div class='qty'>"+i.qty+" "+i.unit+"</div></div>";
+    }).join("");
+  }
+
+  // ---------- global render ----------
+  function renderAll(){
+    renderCats(); renderGrid(); renderCart(); renderActions(); renderStatusPill(); renderKDS(); renderInv();
+    if(!$("#payPanel").hidden) renderPayPanel();
+  }
+
+  // ---------- top-level events ----------
+  $("#typeSeg").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-type]"); if(!b || orderLocked()) return;
+    $all("#typeSeg button").forEach(function(x){ x.classList.remove("active"); });
+    b.classList.add("active");
+    order.type = b.getAttribute("data-type");
+    renderAll();
+  });
+  $("#tableInput").addEventListener("input", function(){ order.table = this.value; });
+  $("#custInput").addEventListener("input", function(){ order.customer = this.value; });
+
+  $("#cats").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-cat]"); if(!b) return;
+    activeCat = b.getAttribute("data-cat"); renderCats(); renderGrid();
+  });
+  $("#itemGrid").addEventListener("click", function(e){
+    var b = e.target.closest("button[data-item]"); if(!b || orderLocked()) return;
+    var item = MENU.filter(function(m){ return m.id===b.getAttribute("data-item"); })[0];
+    if(order.sent) addMoreAfterSent();
+    openSheet(item);
+  });
+
+  // initial menu fetch
+  log("GET", "/api/shops/:shopId/menu", 200, "resolved menu loaded — prices & availability already have every shop-level override baked in. The till never re-derives pricing.");
+  renderAll();
+})();
+</script>
