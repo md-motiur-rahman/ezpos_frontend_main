@@ -7,7 +7,6 @@ export const qk = {
   dashboard: (days: number) => ["company", "dashboard", days] as const,
   shops: ["shops"] as const,
   shop: (shopId: string) => ["shops", shopId] as const,
-  addons: (shopId: string) => ["shops", shopId, "addons"] as const,
   staff: (shopId: string) => ["shops", shopId, "staff"] as const,
   permissions: (staffId: string) => ["staff", staffId, "permissions"] as const,
   auditLog: (shopId: string) => ["shops", shopId, "audit-log"] as const,

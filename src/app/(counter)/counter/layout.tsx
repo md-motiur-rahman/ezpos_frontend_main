@@ -23,6 +23,7 @@ import { useSession } from "@/components/auth/session-provider"
 import { ConfirmDialog, FullPageSpinner } from "@/components/common"
 import { ClockButton, ShiftGate } from "@/components/counter/clock-button"
 import { ConnectionStatus } from "@/components/counter/connection-status"
+import { ExpiryAlert } from "@/components/counter/expiry-alert"
 import { OfflineShell } from "@/components/counter/offline-shell"
 import { PinLogin } from "@/components/counter/pin-login"
 import { StaffSessionProvider, useCounter } from "@/components/counter/staff-session"
@@ -159,6 +160,7 @@ function CounterFrame({ children }: { children: React.ReactNode }) {
           </DropdownMenu>
         </nav>
         <ConnectionStatus />
+        <ExpiryAlert />
         <DashboardLink />
         <ClockButton />
         <Button

@@ -141,11 +141,3 @@ export type BusinessType = (typeof BUSINESS_TYPES)[number]
 export const CARD_PAYMENT_MODES = ["platform", "own"] as const
 export type CardPaymentMode = (typeof CARD_PAYMENT_MODES)[number]
 
-export const ADDON_TYPES = ["health_safety"] as const
-export type AddonType = (typeof ADDON_TYPES)[number]
-export const ADDON_LABELS: Record<AddonType, { label: string; description: string }> = {
-  health_safety: {
-    label: "Health & safety",
-    description: "Barcode scanning, expiry dates and printed food labels.",
-  },
-}

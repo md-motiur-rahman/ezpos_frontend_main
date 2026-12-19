@@ -1,8 +1,8 @@
 "use client"
 
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { AlertTriangle, Printer, ScanBarcode } from "lucide-react"
-import { useState } from "react"
+import { AlertTriangle, History, Printer, ScanBarcode } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { useShopApi } from "@/components/back-office/shop-api"
@@ -17,6 +17,7 @@ import {
   createScan,
   listExpiredScans,
   listLatestScans,
+  listScans,
   printScanLabel,
   resolveScan,
 } from "@/lib/api/endpoints/back-office"
@@ -62,18 +63,29 @@ function Label({ print }: { print: ScanPrint }) {
 function useLabelPrinter() {
   const { shopId, call } = useShopApi()
   const [label, setLabel] = useState<ScanPrint | null>(null)
+  const autoPrint = useRef(false)
   const [pending, setPending] = useState<string | null>(null)
-  async function printFor(scan: InventoryScan) {
+  /** `auto`: open the print dialog as soon as the label is on screen. */
+  async function printFor(scan: InventoryScan, auto = false) {
     setPending(scan.id)
     try {
       // Each print is recorded (reprinting a damaged label is normal).
+      autoPrint.current = auto
       setLabel(await call((t) => printScanLabel(shopId, scan.id, t)))
     } catch (err) {
+      autoPrint.current = false
       toast.error(friendlyError(err))
     } finally {
       setPending(null)
     }
   }
+  useEffect(() => {
+    if (!label || !autoPrint.current) return
+    autoPrint.current = false
+    // After the dialog has painted, so the label is what gets printed.
+    const frame = requestAnimationFrame(() => window.print())
+    return () => cancelAnimationFrame(frame)
+  }, [label])
   const dialog = (
     <Dialog open={label !== null} onOpenChange={(o) => !o && setLabel(null)}>
       <DialogContent className="sm:max-w-sm">
@@ -239,6 +251,55 @@ function ResolveDialog({ scan, onClose }: { scan: InventoryScan | null; onClose:
   )
 }
 
+const LOG_PAGE = 30
+
+/**
+ * Every "opened / prepped" scan, newest first: what was opened, when, and its
+ * use-by date. The API returns the whole history (no paging), so it's shown a
+ * page at a time.
+ */
+function OpenedLog() {
+  const { shopId, call, key } = useShopApi()
+  const log = useQuery({ queryKey: key("safety", "all"), queryFn: () => call((t) => listScans(shopId, t)) })
+  const [shown, setShown] = useState(LOG_PAGE)
+  const opened = (log.data ?? [])
+    .filter((s) => s.state === "opened")
+    .sort((a, b) => b.scannedAt.localeCompare(a.scannedAt))
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="flex items-center gap-2 font-semibold">
+        <History className="size-5" /> Opened log
+      </h2>
+      {log.isPending && <LoadingRows rows={3} />}
+      {log.isError && <ErrorState error={log.error} onRetry={() => log.refetch()} />}
+      {log.data && opened.length === 0 && (
+        <p className="text-sm text-muted-foreground">Nothing opened yet. Scan with “Just opened / prepped”.</p>
+      )}
+      {opened.length > 0 && (
+        <ul className="flex flex-col divide-y rounded-xl border">
+          {opened.slice(0, shown).map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 p-3">
+              <span className="font-medium">{s.itemName}</span>
+              <span className="text-sm text-muted-foreground">
+                Opened {formatDateTime(s.scannedAt)} ·{" "}
+                <span className={cn(daysUntil(s.expiresOn) < 0 && "text-destructive")}>
+                  use by {formatCalendarDate(s.expiresOn)}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {opened.length > shown && (
+        <Button variant="outline" onClick={() => setShown((n) => n + LOG_PAGE)}>
+          Show older ({opened.length - shown} more)
+        </Button>
+      )}
+    </section>
+  )
+}
+
 export function SafetyScreen() {
   const { shopId, call, key } = useShopApi()
   const queryClient = useQueryClient()
@@ -251,7 +312,8 @@ export function SafetyScreen() {
   const expiredIds = new Set((expired.data ?? []).map((s) => s.id))
   // Past-date scans that aren't in the expired list have been cleared already.
   const current = [...(latest.data ?? [])]
-    .filter((s) => !expiredIds.has(s.id) && daysUntil(s.expiresOn) >= 0)    .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn))
+    .filter((s) => !expiredIds.has(s.id) && daysUntil(s.expiresOn) >= 0)
+    .sort((a, b) => a.expiresOn.localeCompare(b.expiresOn))
 
   return (
     <div className="flex flex-col gap-6">
@@ -260,6 +322,8 @@ export function SafetyScreen() {
         <ScanForm
           onScanned={async (scan) => {
             setJustScanned(scan)
+            // An opened container always needs its label — print it straight away.
+            if (scan.state === "opened") void printer.printFor(scan, true)
             await queryClient.invalidateQueries({ queryKey: key("safety") })
           }}
         />
@@ -341,6 +405,8 @@ export function SafetyScreen() {
           </ul>
         )}
       </section>
+
+      <OpenedLog />
 
       {printer.dialog}
       <ResolveDialog scan={resolving} onClose={() => setResolving(null)} />

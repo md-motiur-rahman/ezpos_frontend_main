@@ -1,6 +1,5 @@
-import type { AddonType } from "@/lib/constants"
 import { api } from "../client"
-import type { Shop, ShopAddon } from "../types"
+import type { Shop } from "../types"
 
 export interface ShopInput {
   name: string
@@ -31,10 +30,3 @@ export const updateShop = (shopId: string, input: Partial<ShopInput>) =>
 export const closeShop = (shopId: string) =>
   api<void>(`/api/shops/${shopId}`, { method: "DELETE" })
 
-export const listAddons = (shopId: string) => api<ShopAddon[]>(`/api/shops/${shopId}/addons`)
-
-export const activateAddon = (shopId: string, addonType: AddonType) =>
-  api<ShopAddon>(`/api/shops/${shopId}/addons`, { method: "POST", body: { addonType } })
-
-export const deactivateAddon = (shopId: string, addonType: AddonType) =>
-  api<void>(`/api/shops/${shopId}/addons/${addonType}`, { method: "DELETE" })

@@ -1,5 +1,4 @@
 import type {
-  AddonType,
   Allergen,
   BusinessType,
   CardPaymentMode,
@@ -52,14 +51,6 @@ export interface Shop {
   rotaEnabled: boolean
   vatRegistered: boolean
   defaultVatRate: number | null
-  createdAt: string
-  updatedAt: string
-}
-
-export interface ShopAddon {
-  id: string
-  shopId: string
-  addonType: AddonType
   createdAt: string
   updatedAt: string
 }

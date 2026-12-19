@@ -451,6 +451,20 @@ them as noted.
   permissions stay owner-only. `StaffDialog` moved to `components/staff/staff-dialog.tsx`.
   - Not click-tested: no browser that session. Printing needs pop-ups allowed.
 
+- **Food safety: no add-on, auto label, alerts, opened log (2026-12-19)** — Nabil
+  decided food safety is not a paid extra: the shop page's Add-ons card and the
+  frontend's add-on code are gone (no shop had one, so nobody was billed). The
+  backend add-on routes still exist, unused. Scanning an item as **opened** now
+  records the label and opens the print dialog straight away. The Food safety
+  screen has an **Opened log** (every opened scan, newest first, 30 at a time;
+  the API doesn't page). The counter header shows a red **N out of date**
+  button for `perform_health_safety` holders, re-checked every 5 min, with a
+  toast when something newly expires (`expiry-alert.tsx`, sharing the Food
+  safety screen's cache). The owner's home "Needs attention" card already covers
+  the dashboard.
+  - **Not recorded**: who scanned. Scans have no staff column; adding one is a
+    backend change.
+
 ### Remaining
 
 #### Module 0 — Scaffolding & foundation
