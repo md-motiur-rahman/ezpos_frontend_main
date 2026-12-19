@@ -1,6 +1,7 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Store } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useState } from "react"
@@ -87,6 +88,12 @@ function LoginForm() {
                 Create an account
               </Link>
             </span>
+          </div>
+          <div className="flex flex-col gap-2 border-t pt-4">
+            <p className="text-center text-sm text-muted-foreground">Staff use their ID and PIN at the counter.</p>
+            <Button variant="outline" size="lg" nativeButton={false} render={<Link href="/counter" />}>
+              <Store /> Go to the counter
+            </Button>
           </div>
         </form>
       </CardContent>

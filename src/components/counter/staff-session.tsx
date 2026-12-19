@@ -139,10 +139,13 @@ export function StaffSessionProvider({ children }: { children: React.ReactNode }
         return await call(session.sessionToken, session.staff.shopId)
       } catch (error) {
         if (isApiError(error, 401)) end("Your session ended. Sign in again.")
+        // A till change refused because you're off shift (clocked out
+        // elsewhere): re-check, so the clock-in screen appears.
+        if (isApiError(error, 409)) void queryClient.invalidateQueries({ queryKey: ["counter", session.staff.shopId, "clock"] })
         throw error
       }
     },
-    [session, end]
+    [session, end, queryClient]
   )
 
   const value = useMemo<CounterValue>(

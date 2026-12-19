@@ -424,6 +424,23 @@ them as noted.
     were typechecked, linted and built but **not click-tested** (no browser in that
     session).
 
+- **Counter shift + navigation (2026-12-19)** — the counter header has **Clock in**
+  when off shift and **Clock out** when on shift. Clock out ends the shift AND signs
+  out. **Lock** only switches user and keeps you on shift (decided: a shared till
+  must not clock everyone out). With the rota on, Till and Orders show a "Clock in
+  to start serving" screen until you do (`ShiftGate`). The API enforces the same
+  rule (409); a 409 re-checks the shift so that screen appears. Offline nothing is
+  gated: clock state can't be checked, and offline sync is exempt server-side.
+  The counter shows a **Dashboard** button only when the owner is signed in on
+  that device (staff have no dashboard login). The login page has **Go to the
+  counter**.
+  - **Limitation**: a session that times out or a browser that's closed can't
+    clock anyone out (no live token), so that person stays clocked in until they
+    clock out next time. A manager can see it in attendance.
+  - **Risk**: if the owner stays signed in on a counter tablet, the Dashboard
+    button gives any staff member one-tap access to it. That was already possible
+    by typing the address; the button just makes it obvious.
+
 ### Remaining
 
 #### Module 0 — Scaffolding & foundation

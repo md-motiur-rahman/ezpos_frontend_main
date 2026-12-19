@@ -7,6 +7,7 @@ import {
   ClipboardList,
   History,
   KeyRound,
+  LayoutDashboard,
   Lock,
   Menu,
   Package,
@@ -17,8 +18,9 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 
+import { useSession } from "@/components/auth/session-provider"
 import { ConfirmDialog, FullPageSpinner } from "@/components/common"
-import { ClockButton } from "@/components/counter/clock-button"
+import { ClockButton, ShiftGate } from "@/components/counter/clock-button"
 import { ConnectionStatus } from "@/components/counter/connection-status"
 import { OfflineShell } from "@/components/counter/offline-shell"
 import { PinLogin } from "@/components/counter/pin-login"
@@ -43,6 +45,23 @@ const NAV: NavItem[] = [
   { href: "/counter/orders", label: "Orders", icon: ClipboardList, needs: "access_till" },
   { href: "/counter/kitchen", label: "Kitchen", icon: ChefHat, needs: "view_kds" },
 ]
+
+/** Selling needs the person to be on shift when the shop's rota is on. */
+const NEEDS_SHIFT = ["/counter/till", "/counter/orders"]
+
+/**
+ * Only the owner has a dashboard login (the API gives staff none), so this
+ * shows when the owner is signed in on this device too.
+ */
+function DashboardLink() {
+  const { status } = useSession()
+  if (status !== "authenticated") return null
+  return (
+    <Button variant="outline" nativeButton={false} render={<Link href="/" />} aria-label="Go to the dashboard">
+      <LayoutDashboard /> <span className="hidden lg:inline">Dashboard</span>
+    </Button>
+  )
+}
 
 /** Back-of-house pages, behind the "More" menu so the till bar stays uncluttered. */
 const MORE: NavItem[] = [
@@ -70,8 +89,9 @@ function CounterFrame({ children }: { children: React.ReactNode }) {
   if (status === "signed-out" || !session) {
     return (
       <div className="flex min-h-svh flex-col">
-        <header className="flex h-16 items-center px-4 md:px-6">
+        <header className="flex h-16 items-center justify-between px-4 md:px-6">
           <span className="text-xl font-semibold tracking-tight">EzPOS</span>
+          <DashboardLink />
         </header>
         <main className="flex flex-1 items-center justify-center px-4 py-8">
           <PinLogin />
@@ -137,11 +157,12 @@ function CounterFrame({ children }: { children: React.ReactNode }) {
           </DropdownMenu>
         </nav>
         <ConnectionStatus />
+        <DashboardLink />
         <ClockButton />
         <Button
           variant="outline"
           onClick={() => (offline ? setConfirmLock(true) : signOut())}
-          aria-label="Lock the till and sign out"
+          aria-label="Lock the till to switch user — you stay on shift"
         >
           <Lock /> <span className="hidden sm:inline">Lock</span>
         </Button>
@@ -151,6 +172,8 @@ function CounterFrame({ children }: { children: React.ReactNode }) {
           <div className="flex h-full items-center justify-center p-6 text-center text-muted-foreground">
             Your role can&apos;t use the till or the kitchen screen. Find your rota and other pages under More.
           </div>
+        ) : NEEDS_SHIFT.some((p) => pathname.startsWith(p)) ? (
+          <ShiftGate>{children}</ShiftGate>
         ) : (
           children
         )}
