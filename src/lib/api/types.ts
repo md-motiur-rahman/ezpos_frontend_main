@@ -175,6 +175,8 @@ export interface Ingredient {
   name: string
   unit: string
   allergens: Allergen[]
+  /** Shops holding live stock of it. Only on the company ingredient list. */
+  stockShopIds?: string[]
   createdAt: string
   updatedAt: string
 }
@@ -396,12 +398,15 @@ export interface InventoryItem {
   shelfLifeDays: number | null // sealed
   shelfLifeOpenedDays: number | null // once opened/prepped
   sku: string | null
+  /** The recipe ingredient this stock stands for (made by the API). */
+  ingredientId: string | null
+  allergens: Allergen[]
   createdAt: string
   updatedAt: string
 }
 
 /** A row of the owner-only cross-shop overview. */
-export interface InventoryOverviewItem extends InventoryItem {
+export interface InventoryOverviewItem extends Omit<InventoryItem, "ingredientId" | "allergens"> {
   shopName: string
 }
 
@@ -419,17 +424,6 @@ export interface Supplier {
 
 export interface ItemSupplier extends Supplier {
   isDefault: boolean
-}
-
-export interface IngredientLink {
-  ingredientId: string
-  name: string
-  unit: string
-  allergens: string[]
-  /** Stock units per 1 recipe unit — e.g. 0.001 when stock is in kg and the recipe in g. */
-  conversionFactor: number
-  createdAt: string
-  updatedAt: string
 }
 
 export interface PurchaseOrderSummary {

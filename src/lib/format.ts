@@ -45,6 +45,6 @@ export function formatCalendarDate(ymd: string) {
 
 /** Stock quantities: up to 2 decimals, grouped, with the unit — "5,500 g". */
 export function formatQuantity(amount: number, unit?: string) {
-  const n = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }).format(amount)
+  const n = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 3 }).format(amount)
   return unit ? `${n} ${unit}` : n
 }

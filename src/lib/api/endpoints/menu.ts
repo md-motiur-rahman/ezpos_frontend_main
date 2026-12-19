@@ -97,15 +97,8 @@ export const detachModifierGroup = (itemId: string, groupId: string) =>
   api(`${base}/menu-items/${itemId}/modifier-groups/${groupId}`, { method: "DELETE" })
 
 // Ingredients
+// Every stock item's recipe ingredient (made by the API), with the shops stocking it.
 export const listIngredients = () => api<Ingredient[]>(`${base}/ingredients`)
-export const createIngredient = (input: { name: string; unit: string; allergens?: Allergen[] }) =>
-  api<Ingredient>(`${base}/ingredients`, { method: "POST", body: input })
-export const updateIngredient = (
-  id: string,
-  input: Partial<{ name: string; unit: string; allergens: Allergen[] }>
-) => api<Ingredient>(`${base}/ingredients/${id}`, { method: "PATCH", body: input })
-export const deleteIngredient = (id: string) =>
-  api<void>(`${base}/ingredients/${id}`, { method: "DELETE" })
 
 // Recipes — quantities ADD UP across item + variant + modifier option.
 export type RecipeOwner =

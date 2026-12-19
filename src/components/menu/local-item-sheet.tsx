@@ -171,6 +171,7 @@ export function LocalItemSheet({
           <section className="flex flex-col gap-3">
             <h3 className="font-medium">Recipe</h3>
             <RecipeEditor
+              shopId={shopId}
               emptyHint="No ingredients yet."
               adapter={{
                 key: `local-${item.id}`,

@@ -6,11 +6,10 @@ import { Suspense } from "react"
 import { FullPageSpinner, PageHeader } from "@/components/common"
 import { CategoriesTab } from "@/components/menu/categories-tab"
 import { ExtrasTab } from "@/components/menu/extras-tab"
-import { IngredientsTab } from "@/components/menu/ingredients-tab"
 import { ItemsTab } from "@/components/menu/items-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-const TABS = ["items", "categories", "extras", "ingredients"] as const
+const TABS = ["items", "categories", "extras"] as const
 type Tab = (typeof TABS)[number]
 
 function MasterMenu() {
@@ -32,7 +31,6 @@ function MasterMenu() {
           <TabsTrigger value="items">Items</TabsTrigger>
           <TabsTrigger value="categories">Categories</TabsTrigger>
           <TabsTrigger value="extras">Extras</TabsTrigger>
-          <TabsTrigger value="ingredients">Ingredients</TabsTrigger>
         </TabsList>
         <TabsContent value="items" className="pt-4">
           <ItemsTab onGoToCategories={() => setTab("categories")} />
@@ -42,9 +40,6 @@ function MasterMenu() {
         </TabsContent>
         <TabsContent value="extras" className="pt-4">
           <ExtrasTab />
-        </TabsContent>
-        <TabsContent value="ingredients" className="pt-4">
-          <IngredientsTab />
         </TabsContent>
       </Tabs>
     </>

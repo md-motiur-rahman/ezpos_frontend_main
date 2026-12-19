@@ -1,8 +1,8 @@
 import { api } from "../client"
+import type { Allergen } from "@/lib/constants"
 import type {
   AttendanceComparison,
   AttendanceRecord,
-  IngredientLink,
   InventoryItem,
   InventoryOverviewItem,
   InventoryScan,
@@ -38,6 +38,7 @@ export interface InventoryItemInput {
   shelfLifeDays?: number | null
   shelfLifeOpenedDays?: number | null
   sku?: string | null
+  allergens?: Allergen[]
 }
 
 export const listInventoryItems = (shopId: string, token?: string) =>
@@ -82,38 +83,6 @@ export const setDefaultItemSupplier = (shopId: string, itemId: string, supplierI
 
 export const unlinkItemSupplier = (shopId: string, itemId: string, supplierId: string, token?: string) =>
   api(`${shop(shopId)}/inventory-items/${itemId}/suppliers/${supplierId}`, { method: "DELETE", token })
-
-export const listIngredientLinks = (shopId: string, itemId: string, token?: string) =>
-  api<IngredientLink[]>(`${shop(shopId)}/inventory-items/${itemId}/ingredient-links`, { token })
-
-export const linkIngredient = (
-  shopId: string,
-  itemId: string,
-  ingredientId: string,
-  conversionFactor: number,
-  token?: string
-) =>
-  api(`${shop(shopId)}/inventory-items/${itemId}/ingredient-links/${ingredientId}`, {
-    method: "POST",
-    body: { conversionFactor },
-    token,
-  })
-
-export const updateIngredientLink = (
-  shopId: string,
-  itemId: string,
-  ingredientId: string,
-  conversionFactor: number,
-  token?: string
-) =>
-  api(`${shop(shopId)}/inventory-items/${itemId}/ingredient-links/${ingredientId}`, {
-    method: "PATCH",
-    body: { conversionFactor },
-    token,
-  })
-
-export const unlinkIngredient = (shopId: string, itemId: string, ingredientId: string, token?: string) =>
-  api(`${shop(shopId)}/inventory-items/${itemId}/ingredient-links/${ingredientId}`, { method: "DELETE", token })
 
 /** Owner only: every item in every shop. */
 export const getInventoryOverview = (lowStockOnly = false) =>

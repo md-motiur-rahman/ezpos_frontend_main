@@ -6,8 +6,9 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { useShopApi } from "@/components/back-office/shop-api"
-import { INVENTORY_ITEM_FIELDS, numberOrNull } from "@/components/back-office/stock-tab"
+import { inventoryItemFields, numberOrNull, STOCK_ALLERGENS_HINT } from "@/components/back-office/stock-tab"
 import { ConfirmDialog, SelectField, Spinner } from "@/components/common"
+import { AllergenList, AllergenPicker } from "@/components/menu/allergen-picker"
 import { EntityDialog } from "@/components/menu/entity-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -16,22 +17,19 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import {
   addStock,
   deleteInventoryItem,
-  linkIngredient,
   linkItemSupplier,
-  listIngredientLinks,
   listItemSuppliers,
   listSuppliers,
   setDefaultItemSupplier,
-  unlinkIngredient,
   unlinkItemSupplier,
-  updateIngredientLink,
   updateInventoryItem,
 } from "@/lib/api/endpoints/back-office"
-import { listIngredients } from "@/lib/api/endpoints/menu"
 import { friendlyError } from "@/lib/api/errors"
 import type { InventoryItem } from "@/lib/api/types"
+import type { Allergen } from "@/lib/constants"
 import { buildPatch } from "@/lib/forms"
 import { formatQuantity } from "@/lib/format"
+import { qk } from "@/lib/query-keys"
 import { cn } from "@/lib/utils"
 
 const positive = (raw: string) => /^\d+(\.\d+)?$/.test(raw.trim()) && Number(raw) > 0
@@ -169,142 +167,20 @@ function SuppliersSection({ item, canManage }: { item: InventoryItem; canManage:
   )
 }
 
-function FactorEditor({ value, unit, onSave }: { value: number; unit: string; onSave: (n: number) => void }) {
-  const [raw, setRaw] = useState(String(value))
-  return (
-    <span className="flex items-center gap-2">
-      <Input
-        aria-label="Stock used per recipe unit"
-        value={raw}
-        inputMode="decimal"
-        onChange={(e) => setRaw(e.target.value)}
-        className="w-24 text-right tabular-nums"
-      />
-      <span className="text-sm text-muted-foreground">{unit}</span>
-      <Button variant="outline" size="sm" disabled={!positive(raw) || Number(raw) === value} onClick={() => onSave(Number(raw))}>
-        Save
-      </Button>
-    </span>
-  )
-}
-
-function IngredientsSection({ item, canManage }: { item: InventoryItem; canManage: boolean }) {
-  const { shopId, call, key, actor } = useShopApi()
-  const queryClient = useQueryClient()
-  const links = useQuery({
-    queryKey: key("inventory", item.id, "ingredients"),
-    queryFn: () => call((t) => listIngredientLinks(shopId, item.id, t)),
-  })
-  // The company's ingredient list is owner-only, so staff can see links but not add them.
-  const canLink = canManage && actor === "owner"
-  const ingredients = useQuery({ queryKey: ["menu", "ingredients"], queryFn: listIngredients, enabled: canLink })
-  const [choice, setChoice] = useState("")
-  const [factor, setFactor] = useState("1")
-  const unlinked = (ingredients.data ?? []).filter((i) => !links.data?.some((l) => l.ingredientId === i.id))
-  const chosen = ingredients.data?.find((i) => i.id === choice)
-
-  async function act(fn: (token: string | undefined) => Promise<unknown>, done: string) {
-    try {
-      await call(fn)
-      await queryClient.invalidateQueries({ queryKey: key("inventory", item.id, "ingredients") })
-      toast.success(done)
-    } catch (err) {
-      toast.error(friendlyError(err))
-    }
-  }
-
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="font-semibold">Recipe ingredients</h3>
-      <p className="text-sm text-muted-foreground">
-        When the kitchen marks a dish ready, its recipe&apos;s ingredients come out of this item&apos;s stock.
-      </p>
-      {links.data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">Not linked to any ingredient — sales won&apos;t reduce this stock.</p>
-      )}
-      {links.data && links.data.length > 0 && (
-        <ul className="flex flex-col divide-y rounded-xl border">
-          {links.data.map((l) => (
-            <li key={l.ingredientId} className="flex flex-col gap-2 px-3 py-2">
-              <div className="flex items-center gap-2">
-                <span className="flex-1 font-medium">{l.name}</span>
-                {canManage && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Unlink ${l.name}`}
-                    onClick={() => act((t) => unlinkIngredient(shopId, item.id, l.ingredientId, t), `${l.name} unlinked`)}
-                  >
-                    <X />
-                  </Button>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-muted-foreground">1 {l.unit} in a recipe uses</span>
-                {canManage ? (
-                  <FactorEditor
-                    value={l.conversionFactor}
-                    unit={item.unit}
-                    onSave={(n) =>
-                      act((t) => updateIngredientLink(shopId, item.id, l.ingredientId, n, t), "Conversion saved")
-                    }
-                  />
-                ) : (
-                  <span>{formatQuantity(l.conversionFactor, item.unit)}</span>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {canLink && unlinked.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-xl border p-3">
-          <SelectField
-            value={choice}
-            onChange={setChoice}
-            placeholder="Choose an ingredient"
-            options={unlinked
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((i) => ({ value: i.id, label: `${i.name} (${i.unit})` }))}
-          />
-          {chosen && (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">1 {chosen.unit} in a recipe uses</span>
-              <Input
-                aria-label="Stock used per recipe unit"
-                value={factor}
-                inputMode="decimal"
-                onChange={(e) => setFactor(e.target.value)}
-                className="w-24 text-right tabular-nums"
-              />
-              <span className="text-muted-foreground">{item.unit} of stock</span>
-            </div>
-          )}
-          <Button
-            variant="outline"
-            disabled={!choice || !positive(factor)}
-            onClick={() => {
-              void act((t) => linkIngredient(shopId, item.id, choice, Number(factor), t), "Ingredient linked")
-              setChoice("")
-              setFactor("1")
-            }}
-          >
-            Link ingredient
-          </Button>
-        </div>
-      )}
-    </section>
-  )
-}
-
 export function InventoryItemSheet({ item, onClose }: { item: InventoryItem; onClose: () => void }) {
   const { shopId, call, can, key } = useShopApi()
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [counting, setCounting] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [allergens, setAllergens] = useState<Allergen[]>([])
   const canManage = can("manage_inventory")
-  const refresh = () => queryClient.invalidateQueries({ queryKey: key("inventory") })
+  // Stock names and units are what menu recipes pick from.
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: key("inventory") }),
+      queryClient.invalidateQueries({ queryKey: qk.ingredients }),
+    ])
 
   const initial = {
     name: item.name,
@@ -345,7 +221,13 @@ export function InventoryItemSheet({ item, onClose }: { item: InventoryItem; onC
                 <Button variant="outline" onClick={() => setCounting(true)}>
                   Stock count
                 </Button>
-                <Button variant="outline" onClick={() => setEditing(true)}>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setAllergens(item.allergens)
+                    setEditing(true)
+                  }}
+                >
                   <Pencil /> Edit
                 </Button>
                 <Button variant="outline" onClick={() => setDeleting(true)}>
@@ -362,16 +244,22 @@ export function InventoryItemSheet({ item, onClose }: { item: InventoryItem; onC
             <Fact label="Once opened" value={item.shelfLifeOpenedDays === null ? "—" : `${item.shelfLifeOpenedDays} days`} />
           </div>
 
+          <section className="flex flex-col gap-2">
+            <h3 className="font-semibold">Allergens</h3>
+            <AllergenList allergens={item.allergens} />
+            <p className="text-sm text-muted-foreground">{STOCK_ALLERGENS_HINT}</p>
+          </section>
+
           <SuppliersSection item={item} canManage={canManage} />
-          <IngredientsSection item={item} canManage={canManage} />
         </div>
 
         <EntityDialog
           open={editing}
           title={`Edit ${item.name}`}
           submitLabel="Save"
-          fields={INVENTORY_ITEM_FIELDS}
+          fields={inventoryItemFields(item.unit)}
           initial={initial}
+          extra={<AllergenPicker value={allergens} onChange={setAllergens} description={STOCK_ALLERGENS_HINT} />}
           onClose={() => setEditing(false)}
           onSubmit={async (v) => {
             const patch = buildPatch(
@@ -392,7 +280,8 @@ export function InventoryItemSheet({ item, onClose }: { item: InventoryItem; onC
                 shelfLifeOpenedDays: numberOrNull(v.shelfLifeOpenedDays),
               },
               { nullable: ["lowStockThreshold", "sku", "shelfLifeDays", "shelfLifeOpenedDays"] }
-            )
+            ) as Record<string, unknown>
+            if ([...allergens].sort().join() !== [...item.allergens].sort().join()) patch.allergens = allergens
             if (Object.keys(patch).length > 0) {
               await call((t) => updateInventoryItem(shopId, item.id, patch as never, t))
               await refresh()

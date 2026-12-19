@@ -394,6 +394,36 @@ them as noted.
   - Shop Orders page opens with that shop's last 14 days (revenue, orders, average,
     best sellers) from `GET /api/shops/:id/dashboard-summary`.
 
+- **Stock items are the recipe ingredients (2026-12-19, backend + frontend)** — asked
+  for directly by Nabil, who authorised the backend change (an exception to §1's
+  "backend is frozen"). Add "Chicken, 10 kg" in Inventory and a menu item's recipe
+  picks "Chicken" straight from stock in g; a sale with 200 g leaves 9.8 kg; 5 pcs
+  of 100 drumsticks leaves 95.
+  - **Backend** (`ezpos_api` `inventory/stockIngredient.service.js`, migration
+    `1790000000000`): the ingredient + link tables and the deduction engine are
+    unchanged; creating/renaming/deleting stock now maintains them. Ingredient =
+    (company, name ignoring case, recipe unit). Units fixed to kg/g/l/ml/pcs
+    (recipes use g/ml/pcs; factor 0.001 for kg and l). Stock quantities are 3dp.
+    Stock responses gain `ingredientId` + `allergens`; the company ingredient list
+    gains `stockShopIds`. Existing stock was backfilled with the same rules.
+    Only a unit change recomputes a link's conversion; renames and allergen edits
+    keep hand-set ones from before (e.g. a sack counted `each`).
+  - **Chosen over** recipes pointing at stock rows directly: the menu is shared by
+    every shop but stock belongs to one, so the name-shared ingredient is what lets
+    each shop's sale draw down its own "Chicken".
+  - **Frontend**: Ingredients tab, "Recipe ingredients" linking section and "Check
+    recipe links" are gone. Stock form has a unit dropdown + allergen picker. The
+    recipe editor lists stock (any shop for the shared menu; this shop's for
+    shop-only items) and flags recipe lines nothing stocks.
+  - **Proven non-vacuous**: breaking the kg factor fails exactly the three kg tests
+    in `tests/integration/stockAsIngredient.test.js`.
+  - **Limitations**: a shop with two old stock items of the same name only got one
+    linked by the backfill. Renaming stock to a name another shop already uses
+    moves it to that ingredient, so this shop's recipes on the old name stop
+    deducting here. Allergens are per name, shared by every shop. The new screens
+    were typechecked, linted and built but **not click-tested** (no browser in that
+    session).
+
 ### Remaining
 
 #### Module 0 — Scaffolding & foundation
@@ -479,9 +509,8 @@ them as noted.
 - **9.1** Item CRUD, `isLowStock`, `?lowStockOnly`, shelf-life and SKU fields
 - **9.2** Suppliers CRUD
 - **9.3** Item ↔ supplier links + the single default-supplier swap
-- **9.4** Ingredient ↔ inventory-item links + conversion factor, **plus a setup
-  warning for unlinked ingredients** (the API silently skips them at deduction time
-  and never errors)
+- **9.4** ~~Ingredient ↔ inventory-item links~~ — superseded: stock items are the
+  recipe ingredients (see Complete)
 - **9.5** Cross-shop inventory overview (owner-only)
 
 #### Module 10 — Purchasing & wastage

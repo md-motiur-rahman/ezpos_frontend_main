@@ -52,8 +52,22 @@ function QuantityInput({ row, onSave }: { row: RecipeIngredient; onSave: (q: num
  * Recipe quantities ADD UP across item + size + extras — the opposite of
  * pricing, where a size's price replaces the item's. A size's recipe lists
  * only what it adds on top of the base item.
+ *
+ * Recipes pick straight from stock: every stock item has a recipe ingredient
+ * of the same name made by the API, measured in its smallest unit (g, ml,
+ * pcs). A sale takes the amount off the selling shop's stock of that name.
+ * `shopId` limits the choice to one shop's stock (shop-only items); the
+ * shared menu offers stock held by any shop.
  */
-export function RecipeEditor({ adapter, emptyHint }: { adapter: RecipeAdapter; emptyHint: string }) {
+export function RecipeEditor({
+  adapter,
+  emptyHint,
+  shopId,
+}: {
+  adapter: RecipeAdapter
+  emptyHint: string
+  shopId?: string
+}) {
   const queryClient = useQueryClient()
   const recipe = useQuery({ queryKey: qk.recipe(adapter.key), queryFn: adapter.list })
   const ingredients = useQuery({ queryKey: qk.ingredients, queryFn: listIngredients })
@@ -84,8 +98,13 @@ export function RecipeEditor({ adapter, emptyHint }: { adapter: RecipeAdapter; e
   if (recipe.isPending) return <LoadingRows rows={2} />
   if (recipe.isError) return <ErrorState error={recipe.error} onRetry={() => recipe.refetch()} />
 
+  const inStock = (id: string) => {
+    const shops = ingredients.data?.find((i) => i.id === id)?.stockShopIds ?? []
+    return shopId ? shops.includes(shopId) : shops.length > 0
+  }
   const used = new Set(recipe.data.map((r) => r.id))
-  const available = (ingredients.data ?? []).filter((i) => !used.has(i.id))
+  const stock = (ingredients.data ?? []).filter((i) => inStock(i.id))
+  const available = stock.filter((i) => !used.has(i.id))
   const qtyValid = Number(addQty) > 0
   const selectedUnit = ingredients.data?.find((i) => i.id === addId)?.unit
 
@@ -97,7 +116,14 @@ export function RecipeEditor({ adapter, emptyHint }: { adapter: RecipeAdapter; e
         <ul className="flex flex-col divide-y rounded-lg border">
           {recipe.data.map((row) => (
             <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
-              <span className="font-medium">{row.name}</span>
+              <span className="flex flex-col">
+                <span className="font-medium">{row.name}</span>
+                {ingredients.data && !inStock(row.id) && (
+                  <span className="text-sm text-destructive">
+                    {shopId ? "Not in this shop's stock" : "Not in stock at any shop"} — sales won&apos;t deduct it
+                  </span>
+                )}
+              </span>
               <div className="flex items-center gap-2">
                 <QuantityInput row={row} onSave={(q) => update.mutate({ id: row.id, q })} />
                 <Button variant="ghost" size="icon" aria-label={`Remove ${row.name}`} onClick={() => remove.mutate(row.id)}>
@@ -109,8 +135,10 @@ export function RecipeEditor({ adapter, emptyHint }: { adapter: RecipeAdapter; e
         </ul>
       )}
 
-      {ingredients.data && ingredients.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Add ingredients in the Ingredients tab first.</p>
+      {ingredients.data && stock.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Add stock items in {shopId ? "this shop's" : "a shop's"} Inventory first — recipes pick from stock.
+        </p>
       ) : (
         available.length > 0 && (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -118,7 +146,7 @@ export function RecipeEditor({ adapter, emptyHint }: { adapter: RecipeAdapter; e
               <SelectField
                 value={addId}
                 onChange={setAddId}
-                placeholder="Add an ingredient…"
+                placeholder="Add from stock…"
                 options={available.map((i) => ({ value: i.id, label: `${i.name} (${i.unit})` }))}
               />
             </div>

@@ -6,26 +6,45 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import { InventoryItemSheet } from "@/components/back-office/inventory-item-sheet"
-import { RecipeLinkCheck } from "@/components/back-office/recipe-link-check"
 import { useShopApi } from "@/components/back-office/shop-api"
 import { EmptyState, ErrorState, LoadingRows } from "@/components/common"
+import { AllergenPicker } from "@/components/menu/allergen-picker"
 import { EntityDialog, type FieldDef } from "@/components/menu/entity-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createInventoryItem, listInventoryItems } from "@/lib/api/endpoints/back-office"
+import { INVENTORY_UNIT_LABELS, INVENTORY_UNITS, type Allergen } from "@/lib/constants"
 import { formatQuantity } from "@/lib/format"
+import { qk } from "@/lib/query-keys"
 import { cn } from "@/lib/utils"
 
-/** The item form, shared by "add" here and "edit" in the item sheet. */
-export const INVENTORY_ITEM_FIELDS: FieldDef[] = [
-  { name: "name", label: "Name", kind: "text", required: true },
-  { name: "unit", label: "Unit", kind: "text", required: true, description: "How you count it: g, kg, ml, bottle, box…" },
-  { name: "lowStockThreshold", label: "Warn me when stock falls to", kind: "amount" },
-  { name: "sku", label: "Barcode / SKU", kind: "text", description: "Needed for scanning expiry labels." },
-  { name: "shelfLifeDays", label: "Shelf life, sealed (days)", kind: "int", min: 1 },
-  { name: "shelfLifeOpenedDays", label: "Shelf life once opened (days)", kind: "int", min: 1 },
-]
+/**
+ * The item form, shared by "add" here and "edit" in the item sheet. Stock made
+ * before units were fixed may carry another unit ("box"); it stays selectable
+ * for that item so editing other fields doesn't force a change.
+ */
+export function inventoryItemFields(currentUnit?: string): FieldDef[] {
+  const units: string[] = [...INVENTORY_UNITS]
+  if (currentUnit && !units.includes(currentUnit)) units.push(currentUnit)
+  return [
+    { name: "name", label: "Name", kind: "text", required: true, description: "Menu recipes pick stock by this name." },
+    {
+      name: "unit",
+      label: "Counted in",
+      kind: "select",
+      required: true,
+      options: units.map((u) => ({ value: u, label: INVENTORY_UNIT_LABELS[u as keyof typeof INVENTORY_UNIT_LABELS] ?? u })),
+      description: "Recipes use the smallest unit: kg stock is used in g, litres in ml.",
+    },
+    { name: "lowStockThreshold", label: "Warn me when stock falls to", kind: "amount" },
+    { name: "sku", label: "Barcode / SKU", kind: "text", description: "Needed for scanning expiry labels." },
+    { name: "shelfLifeDays", label: "Shelf life, sealed (days)", kind: "int", min: 1 },
+    { name: "shelfLifeOpenedDays", label: "Shelf life once opened (days)", kind: "int", min: 1 },
+  ]
+}
+
+export const STOCK_ALLERGENS_HINT = "Dishes using this stock in their recipe show these allergens."
 
 export const numberOrNull = (raw: string) => (raw.trim() === "" ? null : Number(raw))
 
@@ -37,6 +56,7 @@ export function StockTab() {
   const [lowOnly, setLowOnly] = useState(false)
   const [adding, setAdding] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [allergens, setAllergens] = useState<Allergen[]>([])
 
   const canManage = can("manage_inventory")
   const all = items.data ?? []
@@ -71,7 +91,6 @@ export function StockTab() {
           >
             Low stock{lowCount > 0 ? ` (${lowCount})` : ""}
           </Button>
-          <RecipeLinkCheck />
           {canManage && (
             <Button onClick={() => setAdding(true)}>
               <Plus /> Add item
@@ -85,7 +104,7 @@ export function StockTab() {
       {items.data && all.length === 0 && (
         <EmptyState
           title="No stock items yet"
-          description="Add what you buy in — fruit, milk, cups. Link each one to its recipe ingredient and sales take it out of stock automatically."
+          description="Add what you buy in — chicken, milk, cups. Menu recipes then pick from this list, and every sale takes its recipe amount out of stock."
         />
       )}
       {items.data && all.length > 0 && rows.length === 0 && (
@@ -125,20 +144,24 @@ export function StockTab() {
         title="Add a stock item"
         submitLabel="Add item"
         fields={[
-          INVENTORY_ITEM_FIELDS[0],
-          INVENTORY_ITEM_FIELDS[1],
+          ...inventoryItemFields().slice(0, 2),
           { name: "quantityOnHand", label: "In stock now", kind: "amount" },
-          ...INVENTORY_ITEM_FIELDS.slice(2),
+          ...inventoryItemFields().slice(2),
         ]}
-        initial={{ name: "", unit: "", quantityOnHand: "", lowStockThreshold: "", sku: "", shelfLifeDays: "", shelfLifeOpenedDays: "" }}
-        onClose={() => setAdding(false)}
+        initial={{ name: "", unit: "kg", quantityOnHand: "", lowStockThreshold: "", sku: "", shelfLifeDays: "", shelfLifeOpenedDays: "" }}
+        extra={<AllergenPicker value={allergens} onChange={setAllergens} description={STOCK_ALLERGENS_HINT} />}
+        onClose={() => {
+          setAdding(false)
+          setAllergens([])
+        }}
         onSubmit={async (v) => {
           const created = await call((t) =>
             createInventoryItem(
               shopId,
               {
                 name: v.name.trim(),
-                unit: v.unit.trim(),
+                unit: v.unit,
+                allergens,
                 ...(v.quantityOnHand.trim() ? { quantityOnHand: Number(v.quantityOnHand) } : {}),
                 ...(v.lowStockThreshold.trim() ? { lowStockThreshold: Number(v.lowStockThreshold) } : {}),
                 ...(v.sku.trim() ? { sku: v.sku.trim() } : {}),
@@ -148,7 +171,10 @@ export function StockTab() {
               t
             )
           )
-          await queryClient.invalidateQueries({ queryKey: key("inventory") })
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: key("inventory") }),
+            queryClient.invalidateQueries({ queryKey: qk.ingredients }),
+          ])
           toast.success(`${created.name} added`)
           setSelectedId(created.id)
         }}

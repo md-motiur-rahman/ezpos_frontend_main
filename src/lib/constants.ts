@@ -120,6 +120,21 @@ export const ALLERGEN_LABELS: Record<Allergen, string> = {
   sulphites: "Sulphites",
 }
 
+/**
+ * The units stock can be counted in (backend inventory/units.js). Recipes
+ * measure each in its smallest unit — kg/g stock in g, l/ml in ml, pcs in pcs —
+ * and the API converts when a sale deducts it. Older stock may still carry
+ * another unit; that keeps working 1:1.
+ */
+export const INVENTORY_UNITS = ["kg", "g", "l", "ml", "pcs"] as const
+export const INVENTORY_UNIT_LABELS: Record<(typeof INVENTORY_UNITS)[number], string> = {
+  kg: "Kilograms (kg)",
+  g: "Grams (g)",
+  l: "Litres (l)",
+  ml: "Millilitres (ml)",
+  pcs: "Pieces (pcs)",
+}
+
 export const BUSINESS_TYPES = ["single", "chain"] as const
 export type BusinessType = (typeof BUSINESS_TYPES)[number]
 
