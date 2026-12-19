@@ -12,11 +12,17 @@ import { AllergenPicker } from "@/components/menu/allergen-picker"
 import { CategoryIcon } from "@/components/menu/category-icon"
 import { EntityDialog } from "@/components/menu/entity-dialog"
 import { LocalItemSheet } from "@/components/menu/local-item-sheet"
+import { type DraftLine, RecipeDraft, saveRecipeDraft } from "@/components/menu/recipe-editor"
 import { OverrideSheet } from "@/components/menu/override-sheet"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getShop } from "@/lib/api/endpoints/shops"
-import { createLocalItem, getResolvedMenu, listShopCategories } from "@/lib/api/endpoints/shop-menu"
+import {
+  addLocalRecipeIngredient,
+  createLocalItem,
+  getResolvedMenu,
+  listShopCategories,
+} from "@/lib/api/endpoints/shop-menu"
 import type { ResolvedMenuItem } from "@/lib/api/types"
 import type { Allergen } from "@/lib/constants"
 import { formatMoney } from "@/lib/format"
@@ -51,6 +57,7 @@ export default function ShopMenuPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [allergens, setAllergens] = useState<Allergen[]>([])
+  const [recipe, setRecipe] = useState<DraftLine[]>([])
 
   const selected = menu.data?.find((i) => i.id === selectedId) ?? null
   const sortedCategories = [...(categories.data ?? [])].sort((a, b) => a.displayOrder - b.displayOrder)
@@ -151,8 +158,16 @@ export default function ShopMenuPage() {
           { name: "description", label: "Description", kind: "textarea" },
         ]}
         initial={{ name: "", categoryId: sortedCategories[0]?.id ?? "", price: "", description: "" }}
-        extra={<AllergenPicker value={allergens} onChange={setAllergens} />}
-        onClose={() => setAdding(false)}
+        extra={
+          <>
+            <RecipeDraft shopId={shopId} value={recipe} onChange={setRecipe} />
+            <AllergenPicker value={allergens} onChange={setAllergens} />
+          </>
+        }
+        onClose={() => {
+          setAdding(false)
+          setRecipe([])
+        }}
         onSubmit={async (v) => {
           const item = await createLocalItem(shopId, {
             name: v.name.trim(),
@@ -161,6 +176,7 @@ export default function ShopMenuPage() {
             description: v.description.trim() || undefined,
             allergens,
           })
+          await saveRecipeDraft(recipe, (id, q) => addLocalRecipeIngredient(shopId, item.id, id, q))
           await queryClient.invalidateQueries({ queryKey: ["shops", shopId, "menu"] })
           toast.success(`${item.name} added to this shop`)
         }}

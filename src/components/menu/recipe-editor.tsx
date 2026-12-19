@@ -10,8 +10,143 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { listIngredients } from "@/lib/api/endpoints/menu"
 import { friendlyError } from "@/lib/api/errors"
-import type { RecipeIngredient } from "@/lib/api/types"
+import type { Ingredient, RecipeIngredient } from "@/lib/api/types"
+import { formatQuantity } from "@/lib/format"
 import { qk } from "@/lib/query-keys"
+
+/**
+ * The stock a recipe can use: held by any shop for the shared menu, by
+ * `shopId` for a shop-only item. Every stock item has a recipe ingredient of
+ * the same name, made by the API.
+ */
+function useStock(shopId?: string) {
+  const ingredients = useQuery({ queryKey: qk.ingredients, queryFn: listIngredients })
+  const inStock = (id: string) => {
+    const shops = ingredients.data?.find((i) => i.id === id)?.stockShopIds ?? []
+    return shopId ? shops.includes(shopId) : shops.length > 0
+  }
+  const stock: Ingredient[] = (ingredients.data ?? []).filter((i) => inStock(i.id))
+  return { ingredients, inStock, stock }
+}
+
+export interface DraftLine {
+  ingredientId: string
+  quantity: number
+}
+
+/**
+ * The recipe picked while an item is being created, before it exists — so it
+ * lives in the form's state and is saved by saveRecipeDraft once the item is.
+ */
+export function RecipeDraft({
+  value,
+  onChange,
+  shopId,
+}: {
+  value: DraftLine[]
+  onChange: (next: DraftLine[]) => void
+  shopId?: string
+}) {
+  const { ingredients, stock } = useStock(shopId)
+  const [addId, setAddId] = useState("")
+  const [addQty, setAddQty] = useState("")
+  const byId = new Map(stock.map((i) => [i.id, i]))
+  const available = stock.filter((i) => !value.some((l) => l.ingredientId === i.id))
+  const qtyValid = Number(addQty) > 0
+  const selectedUnit = byId.get(addId)?.unit
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">Recipe</legend>
+      <p className="text-sm text-muted-foreground">
+        What one of these uses from stock. Each sale takes it off when the kitchen marks it ready.
+      </p>
+      {value.length > 0 && (
+        <ul className="flex flex-col divide-y rounded-lg border">
+          {value.map((line) => {
+            const item = byId.get(line.ingredientId)
+            return (
+              <li key={line.ingredientId} className="flex items-center justify-between gap-3 py-1 pr-1 pl-3">
+                <span className="font-medium">{item?.name}</span>
+                <span className="flex items-center gap-1">
+                  <span className="tabular-nums">
+                    {formatQuantity(line.quantity, item?.unit)}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${item?.name}`}
+                    onClick={() => onChange(value.filter((l) => l.ingredientId !== line.ingredientId))}
+                  >
+                    <Trash2 />
+                  </Button>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {ingredients.isPending ? (
+        <LoadingRows rows={1} />
+      ) : stock.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No stock yet — add items in {shopId ? "this shop's" : "a shop's"} Inventory, or add the recipe later.
+        </p>
+      ) : (
+        available.length > 0 && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="sm:flex-1">
+              <SelectField
+                value={addId}
+                onChange={setAddId}
+                placeholder="Add from stock…"
+                options={available.map((i) => ({ value: i.id, label: `${i.name} (${i.unit})` }))}
+              />
+            </div>
+            <Input
+              aria-label="Quantity"
+              placeholder={selectedUnit ? `Qty (${selectedUnit})` : "Qty"}
+              value={addQty}
+              onChange={(e) => setAddQty(e.target.value)}
+              inputMode="decimal"
+              className="sm:w-32"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!addId || !qtyValid}
+              onClick={() => {
+                onChange([...value, { ingredientId: addId, quantity: Number(addQty) }])
+                setAddId("")
+                setAddQty("")
+              }}
+            >
+              Add
+            </Button>
+          </div>
+        )
+      )}
+    </fieldset>
+  )
+}
+
+/**
+ * Saves a drafted recipe onto the item just created. Never throws: the item
+ * already exists, and failing the form would invite a second, duplicate
+ * submit. Lines that didn't save are reported so they can be added on the
+ * item's own screen.
+ */
+export async function saveRecipeDraft(
+  lines: DraftLine[],
+  add: (ingredientId: string, quantity: number) => Promise<unknown>
+) {
+  const results = await Promise.allSettled(lines.map((l) => add(l.ingredientId, l.quantity)))
+  const failed = results.filter((r) => r.status === "rejected").length
+  if (failed > 0) {
+    toast.error(`${failed} recipe line${failed === 1 ? "" : "s"} didn't save — add ${failed === 1 ? "it" : "them"} on the item's screen.`)
+  }
+}
 
 export interface RecipeAdapter {
   key: string
@@ -70,7 +205,7 @@ export function RecipeEditor({
 }) {
   const queryClient = useQueryClient()
   const recipe = useQuery({ queryKey: qk.recipe(adapter.key), queryFn: adapter.list })
-  const ingredients = useQuery({ queryKey: qk.ingredients, queryFn: listIngredients })
+  const { ingredients, inStock, stock } = useStock(shopId)
   const [addId, setAddId] = useState("")
   const [addQty, setAddQty] = useState("")
 
@@ -98,12 +233,7 @@ export function RecipeEditor({
   if (recipe.isPending) return <LoadingRows rows={2} />
   if (recipe.isError) return <ErrorState error={recipe.error} onRetry={() => recipe.refetch()} />
 
-  const inStock = (id: string) => {
-    const shops = ingredients.data?.find((i) => i.id === id)?.stockShopIds ?? []
-    return shopId ? shops.includes(shopId) : shops.length > 0
-  }
   const used = new Set(recipe.data.map((r) => r.id))
-  const stock = (ingredients.data ?? []).filter((i) => inStock(i.id))
   const available = stock.filter((i) => !used.has(i.id))
   const qtyValid = Number(addQty) > 0
   const selectedUnit = ingredients.data?.find((i) => i.id === addId)?.unit

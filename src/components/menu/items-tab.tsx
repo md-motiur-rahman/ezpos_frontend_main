@@ -11,9 +11,10 @@ import { EmptyState, ErrorState, LoadingRows } from "@/components/common"
 import { AllergenList, AllergenPicker } from "@/components/menu/allergen-picker"
 import { CategoryIcon } from "@/components/menu/category-icon"
 import { EntityDialog } from "@/components/menu/entity-dialog"
+import { type DraftLine, RecipeDraft, saveRecipeDraft } from "@/components/menu/recipe-editor"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { createItem, listCategories, listItems } from "@/lib/api/endpoints/menu"
+import { addRecipeIngredient, createItem, listCategories, listItems } from "@/lib/api/endpoints/menu"
 import type { Allergen } from "@/lib/constants"
 import { formatMoney } from "@/lib/format"
 import { qk } from "@/lib/query-keys"
@@ -25,6 +26,7 @@ export function ItemsTab({ onGoToCategories }: { onGoToCategories: () => void })
   const items = useQuery({ queryKey: qk.items, queryFn: () => listItems() })
   const [adding, setAdding] = useState(false)
   const [allergens, setAllergens] = useState<Allergen[]>([])
+  const [recipe, setRecipe] = useState<DraftLine[]>([])
 
   if (categories.isPending || items.isPending) return <LoadingRows rows={4} />
   if (categories.isError) return <ErrorState error={categories.error} onRetry={() => categories.refetch()} />
@@ -96,7 +98,7 @@ export function ItemsTab({ onGoToCategories }: { onGoToCategories: () => void })
       <EntityDialog
         open={adding}
         title="Add an item"
-        description="You can add sizes, extras and a recipe on the next screen."
+        description="You can add sizes and extras on the next screen."
         submitLabel="Add item"
         fields={[
           { name: "name", label: "Name", kind: "text", required: true },
@@ -112,13 +114,19 @@ export function ItemsTab({ onGoToCategories }: { onGoToCategories: () => void })
         ]}
         initial={{ name: "", categoryId: sortedCategories[0]?.id ?? "", price: "", description: "" }}
         extra={
-          <AllergenPicker
-            value={allergens}
-            onChange={setAllergens}
-            description="Allergens in the dish itself. Ingredients in its recipe add theirs automatically."
-          />
+          <>
+            <RecipeDraft value={recipe} onChange={setRecipe} />
+            <AllergenPicker
+              value={allergens}
+              onChange={setAllergens}
+              description="Allergens in the dish itself. Stock in its recipe adds its own automatically."
+            />
+          </>
         }
-        onClose={() => setAdding(false)}
+        onClose={() => {
+          setAdding(false)
+          setRecipe([])
+        }}
         onSubmit={async (v) => {
           const item = await createItem({
             name: v.name.trim(),
@@ -127,6 +135,7 @@ export function ItemsTab({ onGoToCategories }: { onGoToCategories: () => void })
             description: v.description.trim() || undefined,
             allergens,
           })
+          await saveRecipeDraft(recipe, (id, q) => addRecipeIngredient({ kind: "item", itemId: item.id }, id, q))
           await queryClient.invalidateQueries({ queryKey: ["menu"] })
           toast.success(`${item.name} added`)
           router.push(`/menu/items/${item.id}`)
