@@ -254,8 +254,8 @@ function ResolveDialog({ scan, onClose }: { scan: InventoryScan | null; onClose:
 const LOG_PAGE = 30
 
 /**
- * Every "opened / prepped" scan, newest first: what was opened, when, and its
- * use-by date. The API returns the whole history (no paging), so it's shown a
+ * Every "opened / prepped" scan, newest first: what was opened, when, by whom
+ * and its use-by date. The API returns the whole history (no paging), so it's shown a
  * page at a time.
  */
 function OpenedLog() {
@@ -282,7 +282,8 @@ function OpenedLog() {
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 p-3">
               <span className="font-medium">{s.itemName}</span>
               <span className="text-sm text-muted-foreground">
-                Opened {formatDateTime(s.scannedAt)} ·{" "}
+                Opened {formatDateTime(s.scannedAt)}
+                {s.scannedByName && ` by ${s.scannedByName}`} ·{" "}
                 <span className={cn(daysUntil(s.expiresOn) < 0 && "text-destructive")}>
                   use by {formatCalendarDate(s.expiresOn)}
                 </span>

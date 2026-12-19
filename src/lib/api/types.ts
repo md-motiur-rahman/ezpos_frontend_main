@@ -495,6 +495,8 @@ export interface InventoryScan {
   shelfLifeDaysUsed: number
   scannedAt: string
   expiresOn: string // calendar date YYYY-MM-DD
+  /** Who scanned it, as named then; null on scans from before this was recorded. */
+  scannedByName: string | null
   createdAt: string
   updatedAt: string
 }

@@ -458,12 +458,15 @@ them as noted.
   records the label and opens the print dialog straight away. The Food safety
   screen has an **Opened log** (every opened scan, newest first, 30 at a time;
   the API doesn't page). The counter header shows a red **N out of date**
-  button for `perform_health_safety` holders, re-checked every 5 min, with a
-  toast when something newly expires (`expiry-alert.tsx`, sharing the Food
+  button for `perform_health_safety` holders, re-checked every 5 min
+  (`expiry-alert.tsx`, sharing the Food
   safety screen's cache). The owner's home "Needs attention" card already covers
   the dashboard.
-  - **Not recorded**: who scanned. Scans have no staff column; adding one is a
-    backend change.
+
+- **Opened log shows who; badge only (2026-12-19)** — the opened log reads
+  "Opened <time> by <name>" from the API's new `scannedByName`. The counter's
+  expiry alert is the red badge only. Pop-up toasts were removed at Nabil's
+  request (no phone/email alerts either).
 
 ### Remaining
 
