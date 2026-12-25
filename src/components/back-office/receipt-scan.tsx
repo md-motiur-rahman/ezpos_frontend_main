@@ -49,7 +49,7 @@ function convert(quantity: number, from: string | null, to: string) {
     ml: { L: 0.001, l: 0.001 },
   }
   const f = from ? factors[from]?.[to] : undefined
-  return f ? quantity * f : quantity
+  return f ? Number((quantity * f).toFixed(3)) : quantity
 }
 
 interface Row {
@@ -71,6 +71,8 @@ function Review({ parsed, items, onDone }: { parsed: ParsedReceipt; items: Inven
   const [receiveNow, setReceiveNow] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Kept once saved, so retrying a failed delivery doesn't create a second purchase order.
+  const [savedPo, setSavedPo] = useState<Awaited<ReturnType<typeof createPurchaseOrder>> | null>(null)
 
   // Pre-fill once the remembered wording and suppliers have loaded.
   if (rows === null && aliases.data) {
@@ -98,6 +100,12 @@ function Review({ parsed, items, onDone }: { parsed: ParsedReceipt; items: Inven
   if (!rows) return <Spinner />
 
   const update = (i: number, patch: Partial<Row>) => setRows((rs) => rs!.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  // The amount restarts from the receipt, in the chosen item's unit.
+  const chooseItem = (i: number, itemId: string) => {
+    const item = items.find((it) => it.id === itemId)
+    const { quantity, unit } = parsed.lines[i]
+    update(i, { itemId, ...(item && quantity != null ? { quantity: String(convert(quantity, unit, item.unit)) } : {}) })
+  }
   const used = rows.filter((r) => r.itemId !== SKIP)
   const qtyOk = (r: Row) => /^\d+(\.\d+)?$/.test(r.quantity.trim()) && Number(r.quantity) > 0
   const costOk = (r: Row) => r.lineTotal.trim() === "" || /^\d+(\.\d{1,2})?$/.test(r.lineTotal.trim())
@@ -108,8 +116,9 @@ function Review({ parsed, items, onDone }: { parsed: ParsedReceipt; items: Inven
     if (!valid) return
     setPending(true)
     setError(null)
+    let po = savedPo
     try {
-      const po = await call((t) =>
+      po ??= await call((t) =>
         createPurchaseOrder(
           shopId,
           {
@@ -125,12 +134,14 @@ function Review({ parsed, items, onDone }: { parsed: ParsedReceipt; items: Inven
           t
         )
       )
+      setSavedPo(po)
+      const { id, items: poItems } = po
       if (receiveNow) {
         await call((t) =>
           receiveStock(
             shopId,
-            po.id,
-            { notes: "Received from scanned receipt", items: po.items.map((l) => ({ purchaseOrderItemId: l.id, quantityReceived: l.orderedQuantity })) },
+            id,
+            { notes: "Received from scanned receipt", items: poItems.map((l) => ({ purchaseOrderItemId: l.id, quantityReceived: l.orderedQuantity })) },
             t
           )
         )
@@ -145,7 +156,8 @@ function Review({ parsed, items, onDone }: { parsed: ParsedReceipt; items: Inven
       toast.success(receiveNow ? "Receipt logged and added to stock" : "Receipt logged as a purchase order")
       onDone()
     } catch (err) {
-      setError(friendlyError(err))
+      setError(po ? `The purchase was saved, but the stock wasn't added. ${friendlyError(err)}` : friendlyError(err))
+      if (po) void queryClient.invalidateQueries({ queryKey: key("purchase-orders") })
     } finally {
       setPending(false)
     }
@@ -154,55 +166,57 @@ function Review({ parsed, items, onDone }: { parsed: ParsedReceipt; items: Inven
   const sortedItems = [...items].sort((a, b) => a.name.localeCompare(b.name))
   return (
     <div className="flex flex-col gap-4">
-      <label className="flex flex-col gap-2 text-sm font-medium">
-        Supplier{parsed.supplierNameGuess ? ` (receipt says “${parsed.supplierNameGuess}”)` : ""}
-        <SelectField
-          value={supplierId ?? NO_SUPPLIER}
-          onChange={setSupplierId}
-          options={[
-            { value: NO_SUPPLIER, label: "No supplier" },
-            ...(suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name })),
-          ]}
-        />
-      </label>
-      <p className="text-sm text-muted-foreground">
-        Match each line to a stock item, or skip it. Check the amounts — they&apos;re read by AI.
-      </p>
-      {rows.map((r, i) => {
-        const item = items.find((it) => it.id === r.itemId)
-        return (
-          <div key={i} className="flex flex-col gap-2 rounded-xl border p-3">
-            <p className="font-medium">{r.rawText}</p>
-            <SelectField
-              value={r.itemId}
-              onChange={(v) => update(i, { itemId: v })}
-              options={[{ value: SKIP, label: "Skip this line" }, ...sortedItems.map((it) => ({ value: it.id, label: it.name }))]}
-            />
-            {item && (
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  aria-label={`Quantity of ${r.rawText}`}
-                  placeholder={`Quantity (${item.unit})`}
-                  inputMode="decimal"
-                  value={r.quantity}
-                  onChange={(e) => update(i, { quantity: e.target.value })}
-                />
-                <Input
-                  aria-label={`Line total for ${r.rawText}`}
-                  placeholder="Line total £ (optional)"
-                  inputMode="decimal"
-                  value={r.lineTotal}
-                  onChange={(e) => update(i, { lineTotal: e.target.value })}
-                />
-                <span className="col-span-2 text-xs text-muted-foreground">
-                  In {item.unit}
-                  {r.unit && r.unit !== item.unit ? ` (receipt said ${r.unit})` : ""}
-                </span>
-              </div>
-            )}
-          </div>
-        )
-      })}
+      <fieldset disabled={pending || savedPo !== null} className="flex min-w-0 flex-col gap-4">
+        <label className="flex flex-col gap-2 text-sm font-medium">
+          Supplier{parsed.supplierNameGuess ? ` (receipt says “${parsed.supplierNameGuess}”)` : ""}
+          <SelectField
+            value={supplierId ?? NO_SUPPLIER}
+            onChange={setSupplierId}
+            options={[
+              { value: NO_SUPPLIER, label: "No supplier" },
+              ...(suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name })),
+            ]}
+          />
+        </label>
+        <p className="text-sm text-muted-foreground">
+          Match each line to a stock item, or skip it. Check the amounts — they&apos;re read by AI.
+        </p>
+        {rows.map((r, i) => {
+          const item = items.find((it) => it.id === r.itemId)
+          return (
+            <div key={i} className="flex flex-col gap-2 rounded-xl border p-3">
+              <p className="font-medium">{r.rawText}</p>
+              <SelectField
+                value={r.itemId}
+                onChange={(v) => chooseItem(i, v)}
+                options={[{ value: SKIP, label: "Skip this line" }, ...sortedItems.map((it) => ({ value: it.id, label: it.name }))]}
+              />
+              {item && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    aria-label={`Quantity of ${r.rawText}`}
+                    placeholder={`Quantity (${item.unit})`}
+                    inputMode="decimal"
+                    value={r.quantity}
+                    onChange={(e) => update(i, { quantity: e.target.value })}
+                  />
+                  <Input
+                    aria-label={`Line total for ${r.rawText}`}
+                    placeholder="Line total £ (optional)"
+                    inputMode="decimal"
+                    value={r.lineTotal}
+                    onChange={(e) => update(i, { lineTotal: e.target.value })}
+                  />
+                  <span className="col-span-2 text-xs text-muted-foreground">
+                    In {item.unit}
+                    {r.unit && r.unit !== item.unit ? ` (receipt said ${r.unit})` : ""}
+                  </span>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </fieldset>
       <label className="flex min-h-11 items-center gap-3 text-sm">
         <input type="checkbox" className="size-5" checked={receiveNow} onChange={(e) => setReceiveNow(e.target.checked)} />
         It&apos;s already arrived — add it to stock now
@@ -272,10 +286,12 @@ export function ReceiptScanButton() {
                 <input
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   className="sr-only"
                   disabled={pending}
-                  onChange={(e) => void onFile(e.target.files?.[0])}
+                  onChange={(e) => {
+                    void onFile(e.target.files?.[0])
+                    e.target.value = "" // so the same photo can be chosen again after an error
+                  }}
                 />
               </label>
               <FormError message={error} />

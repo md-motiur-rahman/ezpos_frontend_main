@@ -39,8 +39,9 @@ function LoginForm() {
     try {
       await signIn(values.email, values.password)
       const next = params.get("next")
-      // Only follow same-site paths — never an absolute URL from the query string.
-      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/")
+      // Only follow same-site paths. Browsers read "\" as "/" and drop tabs and
+      // newlines, so any of those could turn a path into another site's address.
+      router.replace(next && /^\/(?!\/)[^\\\t\r\n]*$/.test(next) ? next : "/")
     } catch (err) {
       if (isApiError(err, 403)) setUnverifiedEmail(values.email)
       // On this form a 401 means the details were wrong, not an ended session.
