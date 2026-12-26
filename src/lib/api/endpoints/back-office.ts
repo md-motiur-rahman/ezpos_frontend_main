@@ -171,9 +171,6 @@ export const listExpiredScans = (shopId: string, token?: string) =>
 export const printScanLabel = (shopId: string, scanId: string, token?: string) =>
   api<ScanPrint>(`${scans(shopId)}/${scanId}/print`, { method: "POST", token })
 
-export const listScanPrints = (shopId: string, scanId: string, token?: string) =>
-  api<ScanPrint[]>(`${scans(shopId)}/${scanId}/prints`, { token })
-
 export const resolveScan = (
   shopId: string,
   scanId: string,

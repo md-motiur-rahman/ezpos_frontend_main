@@ -36,12 +36,3 @@ function isEqual(a: unknown, b: unknown) {
   }
   return a === b
 }
-
-/** Turns "" into undefined so optional text fields are omitted, not sent empty. */
-export function emptyToUndefined<T extends Values>(values: T): T {
-  const out: Values = {}
-  for (const [key, value] of Object.entries(values)) {
-    out[key] = typeof value === "string" && value.trim() === "" ? undefined : value
-  }
-  return out as T
-}

@@ -36,7 +36,6 @@ export const clearOptionOverride = (shopId: string, optionId: string) =>
   api(`${base(shopId)}/modifier-options/${optionId}`, { method: "DELETE" })
 
 // Shop-only items — exist in this shop alone.
-export const listLocalItems = (shopId: string) => api<LocalMenuItem[]>(`${base(shopId)}/items`)
 export const createLocalItem = (shopId: string, input: MenuItemInput) =>
   api<LocalMenuItem>(`${base(shopId)}/items`, { method: "POST", body: input })
 export const updateLocalItem = (shopId: string, itemId: string, input: Partial<MenuItemInput>) =>
@@ -44,8 +43,6 @@ export const updateLocalItem = (shopId: string, itemId: string, input: Partial<M
 export const deleteLocalItem = (shopId: string, itemId: string) =>
   api(`${base(shopId)}/items/${itemId}`, { method: "DELETE" })
 
-export const listLocalVariants = (shopId: string, itemId: string) =>
-  api<MenuVariant[]>(`${base(shopId)}/items/${itemId}/variants`)
 export const createLocalVariant = (
   shopId: string,
   itemId: string,

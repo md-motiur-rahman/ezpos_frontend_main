@@ -75,11 +75,6 @@ export function selectionProblems(item: ResolvedMenuItem, optionIds: string[]): 
   return problems
 }
 
-/** True when tapping the item can add it straight away (no choices to make). */
-export function needsChoices(item: ResolvedMenuItem) {
-  return item.variants.filter((v) => v.isEnabled).length > 1 || item.modifierGroups.length > 0
-}
-
 export function isAvailable(item: ResolvedMenuItem) {
   if (!item.isEnabled) return false
   if (item.variants.length > 0 && !item.variants.some((v) => v.isEnabled)) return false
