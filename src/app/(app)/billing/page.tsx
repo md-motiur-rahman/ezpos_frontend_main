@@ -128,7 +128,7 @@ function BillingContent() {
             {c.subscriptionStatus === "trialing" && c.trialEndsAt
               ? `Free trial until ${formatDate(c.trialEndsAt)}. Each active shop is billed after that.`
               : c.subscriptionStatus
-                ? "Each active shop and add-on is billed monthly."
+                ? "Each active shop is billed monthly."
                 : "Your subscription starts when you create your first shop."}
           </CardDescription>
         </CardHeader>

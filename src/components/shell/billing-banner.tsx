@@ -19,7 +19,7 @@ export function BillingBanner() {
         <AlertTitle>Billing is locked</AlertTitle>
         <AlertDescription>
           A payment failed and the grace period has ended. Your shops keep working for viewing, but you
-          can&apos;t add shops, add-ons or make shop changes until billing is fixed.{" "}
+          can&apos;t add shops or make shop changes until billing is fixed.{" "}
           <Link className="font-medium underline underline-offset-4" href="/billing">
             Fix billing
           </Link>

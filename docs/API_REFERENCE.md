@@ -102,7 +102,7 @@ Checked while building Phase D (back of house):
   server has no `GEMINI_API_KEY`; per-shop daily/monthly limits. `GET/POST
   …/receipt-aliases` remembers wording → inventory item (wording is normalised
   server-side: lower-case, punctuation to spaces).
-- **Health & safety scans work without the add-on** being enabled; unknown SKU is 404,
+- **Health & safety scans:** unknown SKU is 404,
   missing shelf life for that state is 400. `/expired` is computed against the **UTC**
   date.
 - **Change PIN returns 401 for a wrong current PIN.** Don't route it through the
@@ -603,13 +603,10 @@ kdsEnabled, rotaEnabled, vatRegistered, defaultVatRate, createdAt, updatedAt }`.
   order time. The API will not block a sale over an owner's misconfiguration, so the
   **frontend should warn on the shop settings screen**.
 
-**Add-ons:** `POST /:shopId/addons { addonType: 'health_safety' }` (402 if billing
-locked), `GET /:shopId/addons`, `DELETE /:shopId/addons/:addonType`.
-`health_safety` is the only type today.
-
-> **The add-on is not enforced.** Nothing in the health & safety module checks
-> whether it is active — the scan endpoints work either way. Gate the H&S UI on the
-> add-on yourself if that is the product intent.
+**Add-ons:** `POST /:shopId/addons { addonType }` (402 if billing locked),
+`GET /:shopId/addons`, `DELETE /:shopId/addons/:addonType`.
+**None are on sale today**, so every `addonType` is a 400. Health & safety is
+included with every shop.
 
 ### Master menu — `/api/companies/mine/…`
 
@@ -1296,8 +1293,8 @@ Ranked by how much time each will cost you.
    without the permission.
 9. **An owner cannot clock in** — 400, not 403.
 10. **Every rota route 400s when `rotaEnabled` is false.** Hide the section.
-11. **`kdsEnabled` and the `health_safety` add-on are NOT enforced by the API.**
-    `rotaEnabled` is. If the product intends those to gate access, the frontend must
+11. **`kdsEnabled` is NOT enforced by the API.**
+    `rotaEnabled` is. If the product intends it to gate access, the frontend must
     do it.
 12. **A £0 order can never be marked paid** and stays `open` forever.
 13. **Unlinked ingredients silently skip deduction** with no error. Surface them as

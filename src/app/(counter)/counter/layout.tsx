@@ -27,6 +27,7 @@ import { ExpiryAlert } from "@/components/counter/expiry-alert"
 import { OfflineShell } from "@/components/counter/offline-shell"
 import { PinLogin } from "@/components/counter/pin-login"
 import { StaffSessionProvider, useCounter } from "@/components/counter/staff-session"
+import { Logo } from "@/components/logo"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -93,7 +94,7 @@ function CounterFrame({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-svh flex-col">
         <header className="flex h-16 items-center justify-between px-4 md:px-6">
-          <span className="text-xl font-semibold tracking-tight">EzPOS</span>
+          <Logo />
           <DashboardLink />
         </header>
         <main className="flex flex-1 items-center justify-center px-4 py-8">

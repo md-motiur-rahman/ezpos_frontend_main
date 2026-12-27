@@ -25,6 +25,7 @@ import { useState } from "react"
 
 import { useSession } from "@/components/auth/session-provider"
 import { SelectField } from "@/components/common"
+import { Logo } from "@/components/logo"
 import { BillingBanner } from "@/components/shell/billing-banner"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -93,8 +94,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col gap-6 p-4">
-      <Link href="/" onClick={onNavigate} className="px-3 text-xl font-semibold tracking-tight">
-        EzPOS
+      <Link href="/" onClick={onNavigate} className="self-start px-3">
+        <Logo />
       </Link>
 
       <nav aria-label="Business" className="flex flex-col gap-2">
@@ -153,8 +154,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Phone: top bar + slide-out menu */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background px-4 md:hidden">
-          <Link href="/" className="text-lg font-semibold tracking-tight">
-            EzPOS
+          <Link href="/">
+            <Logo />
           </Link>
           <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setMenuOpen(true)}>
             <MenuIcon />

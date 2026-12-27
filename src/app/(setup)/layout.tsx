@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 
 import { RequireAuth } from "@/components/auth/guards"
 import { useSession } from "@/components/auth/session-provider"
+import { Logo } from "@/components/logo"
 import { Button } from "@/components/ui/button"
 
 // Focused, full-width setup flow — no sidebar until the business exists.
@@ -21,7 +22,7 @@ function SetupFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="flex h-16 items-center justify-between border-b px-4 md:px-8">
-        <span className="text-xl font-semibold tracking-tight">EzPOS</span>
+        <Logo />
         <Button
           variant="ghost"
           onClick={async () => {
